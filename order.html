@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e3a5f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="有誠意書坊訂購">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%231e3a5f'/%3E%3Crect x='24' y='24' width='464' height='464' rx='90' fill='none' stroke='%23f59e0b' stroke-width='16'/%3E%3Ctext x='256' y='345' font-family='Microsoft JhengHei, sans-serif' font-size='280' font-weight='900' fill='%23fbbf24' text-anchor='middle'%3E%E9%8D%A0%3C/text%3E%3C/svg%3E">
+    <script>
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        const m = document.createElement('link');
+        m.rel = 'manifest';
+        m.href = './manifest-order.json';
+        document.head.appendChild(m);
+      }
+    </script>
+    <title>國小參考書線上訂購系統｜鍠嘉文化教育用品社（有誠意書坊）</title>
+    <style>
+        :root {
+            --navy: #1e3a5f;
+            --navy-deep: #142842;
+            --blue: #2b6cb0;
+            --gold: #d97706;
+            --secondary: #edf2f7;
+            --text: #1f2937;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --accent: #dc2626;
+            --success: #15803d;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
+            margin: 0; padding: 0; color: var(--text);
+            background-color: #f1f4f8;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%231e3a5f' stroke-opacity='0.045' stroke-width='1'%3E%3Cpath d='M0 60h120M60 0v120'/%3E%3Cpath d='M24 38c6-3 12-3 18 0v22c-6-3-12-3-18 0V38zm18 0c6-3 12-3 18 0v22c-6-3-12-3-18 0V38z'/%3E%3Cpath d='M78 82c6-3 12-3 18 0v22c-6-3-12-3-18 0V82zm18 0c6-3 12-3 18 0v22c-6-3-12-3-18 0V82z'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(160deg, #faf8f3 0%, #eef2f7 55%, #e4ebf5 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        /* 企業品牌主視覺橫幅 */
+        .brand-hero {
+            background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 65%, #274c77 100%);
+            color: white;
+            border-bottom: 4px solid var(--gold);
+            padding: 16px 16px 12px 16px;
+            box-shadow: 0 3px 12px rgba(20, 40, 66, 0.18);
+        }
+        .brand-hero-inner { max-width: 820px; margin: 0 auto; }
+        .brand-top-row {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .brand-logo-wrap { display: flex; align-items: center; gap: 12px; }
+        .brand-emblem {
+            width: 46px; height: 46px; border-radius: 10px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white; font-size: 24px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25); flex-shrink: 0;
+        }
+        .brand-name {
+            font-size: 20px; font-weight: 800; letter-spacing: 1px; margin: 0;
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+        }
+        .brand-sub-pill {
+            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+            padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; color: #fde68a;
+        }
+        .brand-tagline { margin: 3px 0 0 0; font-size: 13px; color: #cbd5e1; }
+        .brand-right-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+        .install-app-btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white; border: none; padding: 7px 13px; border-radius: 20px;
+            font-size: 12.5px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 5px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+        }
+        .install-app-btn:hover { filter: brightness(1.06); }
+        .brand-contact-text { font-size: 12px; color: #e2e8f0; text-align: right; }
+
+        /* 主功能模式切換列 */
+        .mode-switch-bar {
+            background: rgba(255, 255, 255, 0.98);
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .mode-switch-inner {
+            max-width: 820px; margin: 0 auto; display: flex;
+        }
+        .mode-tab {
+            flex: 1; padding: 13px 10px; text-align: center; cursor: pointer;
+            font-size: 14.5px; font-weight: 700; color: var(--muted);
+            background: none; border: none; border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .mode-tab:hover { color: var(--navy); background: #f8fafc; }
+        .mode-tab.active { color: var(--navy); border-bottom-color: var(--gold); background: #fffbeb; }
+
+        #app-ui { padding-bottom: 105px; }
+        .container { max-width: 820px; margin: 16px auto; padding: 0 12px; }
+        .card {
+            background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(4px);
+            border-radius: 12px; padding: 16px; margin-bottom: 14px;
+            box-shadow: 0 2px 10px rgba(30, 58, 95, 0.06); border: 1px solid #e2e8f0;
+        }
+
+        /* 可收合使用說明卡片 */
+        .guide-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+            border: 1px solid #bfdbfe; border-left: 5px solid var(--blue);
+            border-radius: 10px; padding: 12px 15px; margin-bottom: 14px;
+        }
+        .guide-header {
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; font-weight: 700; font-size: 14px; color: var(--navy);
+        }
+        .guide-body {
+            margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;
+            font-size: 13px; color: #334155; line-height: 1.75;
+        }
+        .guide-body ol { margin: 0; padding-left: 20px; }
+        .guide-body li { margin-bottom: 4px; }
+
+        .section-heading {
+            font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 12px 0;
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+        .form-group label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 13px; color: #334155; }
+        .form-group label .req { color: var(--accent); }
+        .form-group input {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 14px; background: #fff;
+        }
+        .form-group input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(43,108,176,0.14); }
+
+        /* 優惠折數公告條（僅顯示有專案折數項目，無 100% 字樣） */
+        .promo-strip {
+            background: linear-gradient(90deg, #fffbeb, #fef3c7);
+            border: 1px solid #fcd34d; border-left: 4px solid var(--gold);
+            padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #78350f;
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
+        }
+
+        /* 頁籤 */
+        .tabs-wrapper {
+            position: sticky; top: 0; background: rgba(255, 255, 255, 0.98); z-index: 30;
+            padding: 10px 12px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.07);
+            margin-bottom: 12px; border: 1px solid #e2e8f0;
+        }
+        .tab-row { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; margin-bottom: 6px; }
+        .tab-row:last-child { margin-bottom: 0; padding-bottom: 0; }
+        .tab-row::-webkit-scrollbar { display: none; }
+        .tab-btn {
+            flex: 0 0 auto; padding: 7px 14px; border: 1px solid var(--border); background: white;
+            cursor: pointer; border-radius: 20px; font-size: 13px; font-weight: 600; color: #475569;
+            transition: all 0.15s;
+        }
+        .tab-btn.active { background: var(--navy); color: white; border-color: var(--navy); }
+        .pub-tabs .tab-btn.active { background: var(--gold); border-color: var(--gold); color: white; }
+        .ver-tabs .tab-btn.active { background: #0d9488; border-color: #0d9488; color: white; }
+
+        /* 書目列表 */
+        .subject-group { margin-bottom: 18px; }
+        .subject-title {
+            font-size: 15px; font-weight: 700; color: var(--navy); background: #eef2f7;
+            padding: 6px 12px; border-left: 4px solid var(--navy); margin-bottom: 8px; border-radius: 4px;
+        }
+        .book-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 11px 8px; border-bottom: 1px solid #f1f5f9;
+        }
+        .book-item:last-child { border-bottom: none; }
+        .book-item.selected-row { background: #eff6ff; border-radius: 8px; }
+        .book-info { flex: 1; min-width: 0; }
+        .book-name { font-size: 15px; font-weight: 700; color: #0f172a; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+        .book-meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+        .badge-teach { background: #fee2e2; color: #b91c1c; }
+        .badge-student { background: #dcfce7; color: #15803d; }
+        .badge-cat { background: #e2e8f0; color: #334155; }
+        .badge-disc { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+
+        .price-orig { text-decoration: line-through; color: #94a3b8; font-size: 12px; }
+        .price-sale { color: var(--accent); font-weight: 800; font-size: 14.5px; }
+        .price-plain { color: #0f172a; font-weight: 800; font-size: 14.5px; }
+        .subtotal-chip { background: #dbeafe; color: #1e40af; padding: 1px 7px; border-radius: 10px; font-weight: 700; font-size: 12px; }
+
+        .qty-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .qty-btn {
+            width: 32px; height: 32px; border: 1px solid var(--border); background: #f8fafc;
+            cursor: pointer; border-radius: 6px; font-size: 18px; font-weight: bold; color: #334155;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .qty-btn:active { background: #e2e8f0; }
+        .qty-input {
+            width: 44px; text-align: center; border: 1px solid var(--border);
+            padding: 6px 2px; border-radius: 6px; font-size: 15px; font-weight: bold;
+        }
+
+        /* Email 查詢訂單卡片 */
+        .query-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+        .query-bar input {
+            flex: 1; min-width: 220px; padding: 10px 12px; border: 2px solid var(--navy);
+            border-radius: 8px; font-size: 15px;
+        }
+        .order-history-card {
+            border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin-bottom: 12px;
+            background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .oh-top {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+            border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px;
+        }
+        .oh-id { font-family: Consolas, monospace; font-weight: 800; font-size: 15px; color: var(--navy); }
+        .oh-meta { font-size: 13px; color: #334155; line-height: 1.7; }
+        .oh-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .oh-detail-box {
+            margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; overflow-x: auto;
+        }
+
+        /* 企業頁尾 */
+        .brand-footer {
+            text-align: center; padding: 18px 12px; color: #475569; font-size: 12.5px; line-height: 1.7;
+            border-top: 1px solid #cbd5e1; margin-top: 20px; background: rgba(255,255,255,0.75); border-radius: 10px;
+        }
+
+        /* 底部操作列 */
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.98);
+            border-top: 2px solid #cbd5e1; padding: 10px 16px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+            box-shadow: 0 -3px 14px rgba(0,0,0,0.08); z-index: 100;
+        }
+        .total-box { display: flex; flex-direction: column; gap: 2px; }
+        .total-main { font-size: 14px; font-weight: 700; color: var(--navy); }
+        .total-main .qty-hl { color: var(--blue); font-size: 18px; }
+        .total-main .amt-hl { color: var(--accent); font-size: 20px; font-weight: 800; }
+        .total-sub { font-size: 12px; color: var(--muted); }
+
+        .btn-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .btn-outline {
+            padding: 9px 12px; background: white; border: 1px solid var(--navy);
+            color: var(--navy); border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;
+        }
+        .btn-outline:hover { background: #f1f5f9; }
+        .btn-print {
+            padding: 9px 12px; background: #fffbeb; border: 1px solid var(--gold);
+            color: #92400e; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px;
+        }
+        .btn-print:hover { background: #fef3c7; }
+        .submit-btn {
+            padding: 11px 20px; background: linear-gradient(135deg, var(--navy), var(--blue));
+            color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;
+            cursor: pointer; box-shadow: 0 2px 6px rgba(30,58,95,0.3);
+        }
+        .submit-btn:hover { opacity: 0.94; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+            z-index: 500; justify-content: center; align-items: center; padding: 16px;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: white; border-radius: 12px; width: 100%; max-width: 640px;
+            max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+        }
+        .modal-header {
+            padding: 14px 18px; background: var(--navy); color: white;
+            display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+        }
+        .modal-close { background: none; border: none; color: white; font-size: 22px; cursor: pointer; }
+        .modal-body { padding: 16px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+        table.cart-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        table.cart-table th, table.cart-table td { padding: 8px 6px; border-bottom: 1px solid #edf2f7; text-align: left; }
+        table.cart-table th { background: #f8fafc; color: #475569; font-weight: 700; }
+        .num { text-align: right !important; font-family: Consolas, monospace; }
+
+        .success-box { text-align: center; padding: 10px 6px; }
+        .order-id-pill {
+            display: inline-block; background: #eff6ff; color: var(--navy);
+            font-family: Consolas, monospace; font-size: 18px; font-weight: 800;
+            padding: 8px 16px; border-radius: 8px; border: 1px solid #93c5fd; margin: 8px 0;
+        }
+
+        #loading-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.82);
+            z-index: 900; justify-content: center; align-items: center; flex-direction: column; gap: 10px;
+        }
+        #loading-overlay.show { display: flex; }
+        .spinner {
+            width: 36px; height: 36px; border: 4px solid #cbd5e0; border-top-color: var(--navy);
+            border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none !important; }
+        #print-area { display: none; background: white; }
+
+        /* ==========================================
+           客戶留底訂購單 原生列印樣式 (A4 直式)
+           ========================================== */
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: white !important; margin: 0; padding: 0; }
+            #app-ui, .brand-hero, .mode-switch-bar, .bottom-bar, .modal-overlay, #loading-overlay { display: none !important; }
+            #print-area { display: block !important; width: 100%; color: #111; }
+
+            .receipt-header {
+                border-bottom: 2px solid #1e3a5f; padding-bottom: 10px; margin-bottom: 12px;
+                display: flex; justify-content: space-between; align-items: flex-end;
+            }
+            .receipt-title { font-size: 20px; font-weight: 800; color: #1e3a5f; margin: 0; }
+            .receipt-sub { font-size: 12px; color: #475569; margin: 3px 0 0 0; }
+            .receipt-meta-grid {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px;
+                background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px 12px;
+                border-radius: 6px; font-size: 13px; margin-bottom: 12px;
+            }
+            .receipt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+            .receipt-table th, .receipt-table td { border: 1px solid #94a3b8; padding: 4px 5px; line-height: 1.35; }
+            .receipt-table th { background: #1e3a5f; color: white; font-weight: 700; text-align: center; }
+            .receipt-summary {
+                display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+                margin-top: 10px;
+            }
+            .receipt-totals-box {
+                border: 2px solid #1e3a5f; border-radius: 6px; padding: 10px 14px; min-width: 240px;
+                font-size: 13px; line-height: 1.8;
+            }
+            .receipt-footer {
+                margin-top: 20px; padding-top: 10px; border-top: 1px dashed #94a3b8;
+                font-size: 11.5px; color: #475569; display: flex; justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text" style="font-weight:700; color:#1e3a5f;">正在載入最新書單與價格...</div>
+</div>
+
+<!-- 企業品牌主視覺 -->
+<header class="brand-hero">
+    <div class="brand-hero-inner">
+        <div class="brand-top-row">
+            <div class="brand-logo-wrap">
+                <div class="brand-emblem">鍠</div>
+                <div>
+                    <h1 class="brand-name">
+                        鍠嘉文化教育用品社
+                        <span class="brand-sub-pill">有誠意書坊</span>
+                    </h1>
+                    <p class="brand-tagline">國小各版本參考書・評量・測驗卷專業經銷｜線上訂購系統</p>
+                </div>
+            </div>
+            <div class="brand-right-actions">
+                <button class="install-app-btn" id="pwa-install-btn" onclick="triggerAppInstall('有誠意書坊線上訂購')">
+                    📲 安裝成桌面 / 手機 APP
+                </button>
+                <div class="brand-contact-text">
+                    📞 04-8392577 ｜ 彰化縣員林市員大路一段250巷15號
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- 前台雙模式切換列 -->
+<div class="mode-switch-bar">
+    <div class="mode-switch-inner">
+        <button class="mode-tab active" id="tab-mode-order" onclick="switchFrontMode('order')">📝 線上選書訂購</button>
+        <button class="mode-tab" id="tab-mode-query" onclick="switchFrontMode('query')">🔍 Email 查詢訂單 / 補印帳單</button>
+    </div>
+</div>
+
+<div id="app-ui">
+    <div class="container">
+
+        <!-- ==========================================
+             使用說明區塊（前後模式皆可隨時檢視）
+             ========================================== -->
+        <div class="guide-card">
+            <div class="guide-header" onclick="toggleGuide()">
+                <span>📖 線上訂購與帳單查詢使用說明（點擊展開 / 收合）</span>
+                <span id="guide-toggle-icon">▲ 收合</span>
+            </div>
+            <div class="guide-body" id="guide-body">
+                <ol>
+                    <li><strong>填寫客戶資料</strong>：請完整填寫「客戶名稱（學校／單位／家長）」、「聯絡人」、「連絡電話」與 <strong>Email（必填）</strong>；系統將以 Email 作為您日後查詢訂單進度與補印帳單的唯一憑證。</li>
+                    <li><strong>挑選書目與計價</strong>：依「年級」、「出版社」與「適用版本」切換書單並調整數量；享有專案折數之品項會自動計算優惠價，其餘品項依標示售價計算。</li>
+                    <li><strong>送出與列印留底單</strong>：送出前可點底部「列印預覽留底單」核對；按下「確認送出訂單」後，可直接點擊<strong>「列印 / 另存 PDF 留底訂購單」</strong>保存正式憑證。</li>
+                    <li><strong>查詢紀錄與補印帳單</strong>：點擊上方 <strong>「🔍 Email 查詢訂單 / 補印帳單」</strong>，輸入訂購時的 Email 與連絡電話，即可安全查看所有歷史訂單處理狀態（待處理／已叫貨／已出貨）並隨時補印留底帳單。</li>
+                    <li><strong>建立桌面捷徑 / 手機 APP</strong>：點擊右上角「📲 安裝成桌面 / 手機 APP」，即可將本訂購系統加到電腦桌面或手機主畫面，下次一鍵開啟使用。</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             模式一：線上選書訂購
+             ========================================== -->
+        <div id="panel-order">
+            <!-- 客戶資料表單 -->
+            <div class="card">
+                <h2 class="section-heading">📋 第一步：填寫客戶資料</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>客戶名稱（學校 / 單位 / 家長） <span class="req">*</span></label>
+                        <input type="text" id="cust-company" placeholder="例：員林國小、王小明家長">
+                    </div>
+                    <div class="form-group">
+                        <label>聯絡人 <span class="req">*</span></label>
+                        <input type="text" id="cust-contact" placeholder="請輸入聯絡人或老師姓名">
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>連絡電話 <span class="req">*</span></label>
+                        <input type="tel" id="cust-phone" placeholder="例：0912-345678 或 04-8392577#12">
+                    </div>
+                    <div class="form-group">
+                        <label>Email（用於查詢訂單與補印帳單） <span class="req">*</span></label>
+                        <input type="email" id="cust-email" placeholder="example@gmail.com">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>訂單備註（選填）</label>
+                    <input type="text" id="buyer-note" placeholder="例：希望取書時間、學校送書地點、特殊需求...">
+                </div>
+            </div>
+
+            <!-- 優惠折數公告條（統一顯示 7.5折 / 6.5折 / 5折） -->
+            <div class="promo-strip">
+                <strong>🏷️ 本期專案優惠折數：</strong>
+                <span>康軒自修 <strong>7.5折</strong></span> ・
+                <span>康軒評量 / 測驗卷 <strong>6.5折</strong></span> ・
+                <span>良品 / 明霖 / 奇鼎 <strong>5折</strong></span>
+            </div>
+
+            <!-- 篩選頁籤 -->
+            <div class="tabs-wrapper">
+                <div class="tab-row" id="grade-tabs"></div>
+                <div class="tab-row pub-tabs" id="publisher-tabs"></div>
+                <div class="tab-row ver-tabs hidden" id="version-tabs"></div>
+            </div>
+
+            <!-- 書單列表 -->
+            <div class="card">
+                <div id="book-list"></div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             模式二：Email 查詢訂單紀錄與補印帳單
+             ========================================== -->
+        <div id="panel-query" class="hidden">
+            <div class="card">
+                <h2 class="section-heading">🔍 輸入訂購 Email 與連絡電話查詢訂單／補印帳單</h2>
+                <div class="form-grid" style="margin-bottom:8px;">
+                    <div class="form-group">
+                        <label>訂購 Email <span class="req">*</span></label>
+                        <input type="email" id="query-email-input" placeholder="請輸入下單時填寫的 Email" onkeydown="if(event.key==='Enter') searchOrdersByEmail()">
+                    </div>
+                    <div class="form-group">
+                        <label>連絡電話（或末 4 碼驗證） <span class="req">*</span></label>
+                        <input type="tel" id="query-phone-input" placeholder="請輸入下單時的連絡電話或末 4 碼" onkeydown="if(event.key==='Enter') searchOrdersByEmail()">
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span style="font-size:12px; color:#64748b;">※ 為保護您的個資安全，須同時核對 Email 與連絡電話才可檢視明細與補印帳單。</span>
+                    <button class="submit-btn" onclick="searchOrdersByEmail()">🔍 驗證並查詢訂單</button>
+                </div>
+            </div>
+
+            <div id="query-results-area"></div>
+        </div>
+
+        <!-- 企業頁尾 -->
+        <footer class="brand-footer">
+            <strong>鍠嘉文化教育用品社（有誠意書坊）</strong><br>
+            住址：彰化縣員林市員大路一段250巷15號 ｜ 電話：04-8392577 ｜ Email：kingwolfe01@gmail.com<br>
+            <span style="font-size:11.5px; color:#64748b;">本線上訂購系統專供學校、教師及家長選書下單使用，送出後可隨時透過 Email 查詢與補印帳單。</span>
+        </footer>
+    </div>
+
+    <!-- 底部結帳與列印列（僅選書訂購模式顯示） -->
+    <div class="bottom-bar" id="order-bottom-bar">
+        <div class="total-box">
+            <div class="total-main">
+                已選 <span class="qty-hl" id="total-qty">0</span> 本 ｜ 優惠總額 <span class="amt-hl" id="total-final">$0</span>
+            </div>
+            <div class="total-sub" id="total-sub-line">
+                尚未挑選書籍
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn-outline" onclick="openCartModal()">🛒 查看清單</button>
+            <button class="btn-print" onclick="printDraftReceipt()">🖨️ 列印預覽留底單</button>
+            <button class="submit-btn" id="order-submit-btn" onclick="submitOnlineOrder()">確認送出訂單</button>
+        </div>
+    </div>
+</div>
+
+<!-- 查看已選清單 Modal -->
+<div class="modal-overlay" id="cart-modal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>🛒 您已挑選的書籍明細</span>
+            <button class="modal-close" onclick="closeModal('cart-modal')">&times;</button>
+        </div>
+        <div class="modal-body" id="cart-modal-body"></div>
+        <div class="modal-footer">
+            <button class="btn-outline" onclick="clearCart(); closeModal('cart-modal');">清空重選</button>
+            <button class="btn-print" onclick="closeModal('cart-modal'); printDraftReceipt();">🖨️ 列印留底單</button>
+            <button class="submit-btn" style="padding:8px 16px;" onclick="closeModal('cart-modal')">繼續選書</button>
+        </div>
+    </div>
+</div>
+
+<!-- 訂購成功 Modal -->
+<div class="modal-overlay" id="success-modal">
+    <div class="modal-box">
+        <div class="modal-header" style="background:#15803d;">
+            <span>✅ 訂單已成功送出</span>
+            <button class="modal-close" onclick="closeModal('success-modal')">&times;</button>
+        </div>
+        <div class="modal-body" id="success-modal-body"></div>
+        <div class="modal-footer">
+            <button class="btn-print" id="success-print-btn" style="font-size:14px; padding:9px 16px;">🖨️ 列印 / 另存 PDF 留底訂購單</button>
+            <button class="submit-btn" style="padding:9px 20px; background:#15803d;" onclick="closeModal('success-modal')">完成</button>
+        </div>
+    </div>
+</div>
+
+<!-- PWA / 桌面 APP 與 PC 捷徑安裝引導 Modal -->
+<div class="modal-overlay" id="pwa-modal">
+    <div class="modal-box" style="max-width:500px;">
+        <div class="modal-header">
+            <span id="pwa-modal-title">📲 安裝至桌面 / 手機主畫面</span>
+            <button class="modal-close" onclick="closeModal('pwa-modal')">&times;</button>
+        </div>
+        <div class="modal-body" style="font-size:14px; line-height:1.75; color:#334155;">
+            <p style="margin-top:0;">將本系統加入桌面或主畫面後，即可像一般電腦軟體或手機 APP 一樣直接點擊開啟：</p>
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+                <strong>💻 Windows / Mac 電腦（Chrome / Edge）：</strong><br>
+                1. 點擊瀏覽器網址列最右側的 <strong>「安裝（電腦+向下箭頭）」</strong> 圖示，或右上角 <strong>「⋮」＞「投放、儲存及分享」＞「安裝頁面成為應用程式」</strong>。<br>
+                2. 或點擊下方按鈕直接下載 Windows 桌面捷徑檔：
+                <div style="margin-top:8px;">
+                    <button class="btn-print" onclick="downloadWindowsShortcut('鍠嘉文化_有誠意書坊線上訂購')">💾 下載 Windows 桌面捷徑 (.url)</button>
+                </div>
+            </div>
+            <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+                <strong>🍎 iPhone / iPad（Safari 瀏覽器）：</strong><br>
+                1. 點擊螢幕下方工具列的 <strong>「分享（方框向上箭頭）」</strong> 圖示。<br>
+                2. 往下滑動點選 <strong>「加入主畫面」</strong> ＞ 右上角「新增」即可。
+            </div>
+            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px 12px;">
+                <strong>🤖 Android 手機 / 平板（Chrome）：</strong><br>
+                點擊右上角 <strong>「⋮」選單</strong> ＞ 點選 <strong>「加到主畫面」</strong> 或 <strong>「安裝應用程式」</strong>。
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="submit-btn" style="padding:8px 18px;" onclick="closeModal('pwa-modal')">我知道了</button>
+        </div>
+    </div>
+</div>
+
+<!-- 原生列印留底單區 -->
+<div id="print-area"></div>
+
+<script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxHrE1zJCseWCNFrRuvhrcz-xLHIWZra_eUwHMtJKi9vCB3C6twK6ef55bJ-wyqOnxN/exec';
+    const GRADE_ORDER = ['一年級', '二年級', '三年級', '四年級', '五年級', '六年級'];
+    const SUBJECT_ORDER = ['國語', '數學', '生活', '自然', '社會', '英語', '其他'];
+
+    let catalog = [];
+    let skuMap = {};
+    let cart = {};
+    let currentGrade = '一年級';
+    let currentPublisher = '';
+    let currentVersion = '全部';
+    let lastSubmittedReceipt = null;
+    let queriedOrders = [];
+
+    
+    // ==========================================
+    // PWA / 桌面 APP & PC 捷徑一鍵安裝引擎
+    // ==========================================
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('pwa-install-btn');
+        if (btn) btn.style.display = 'inline-flex';
+    });
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    async function triggerAppInstall(appTitle) {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                deferredInstallPrompt = null;
+            }
+            return;
+        }
+        // 開啟跨平台安裝引導與 PC 捷徑下載視窗
+        document.getElementById('pwa-modal-title').innerText = `📲 安裝「${appTitle}」至桌面 / 主畫面`;
+        document.getElementById('pwa-modal').classList.add('show');
+    }
+
+    function downloadWindowsShortcut(shortcutName) {
+        const targetUrl = window.location.href;
+        const content = `[InternetShortcut]\r\nURL=${targetUrl}\r\nIconIndex=0\r\n`;
+        const blob = new Blob([content], { type: 'application/internet-shortcut' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${shortcutName}.url`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+
+    let isSubmittingOrder = false;
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function genRequestId() {
+        return 'REQ-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9).toUpperCase();
+    }
+
+    function showLoading(txt) {
+        document.getElementById('loading-text').innerText = txt;
+        document.getElementById('loading-overlay').classList.add('show');
+    }
+    function hideLoading() {
+        document.getElementById('loading-overlay').classList.remove('show');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+    function fmtMoney(n) { return '$' + (Number(n) || 0).toLocaleString('zh-TW'); }
+
+    function toggleGuide() {
+        const body = document.getElementById('guide-body');
+        const icon = document.getElementById('guide-toggle-icon');
+        const isHidden = body.classList.toggle('hidden');
+        icon.innerText = isHidden ? '▼ 展開' : '▲ 收合';
+    }
+
+    function switchFrontMode(mode) {
+        const isOrder = (mode === 'order');
+        document.getElementById('tab-mode-order').classList.toggle('active', isOrder);
+        document.getElementById('tab-mode-query').classList.toggle('active', !isOrder);
+        document.getElementById('panel-order').classList.toggle('hidden', !isOrder);
+        document.getElementById('panel-query').classList.toggle('hidden', isOrder);
+        document.getElementById('order-bottom-bar').classList.toggle('hidden', !isOrder);
+
+        if (!isOrder) {
+            const savedEmail = document.getElementById('cust-email').value.trim();
+            const savedPhone = document.getElementById('cust-phone').value.trim();
+            const qInput = document.getElementById('query-email-input');
+            const pInput = document.getElementById('query-phone-input');
+            if (savedEmail && !qInput.value) qInput.value = savedEmail;
+            if (savedPhone && !pInput.value) pInput.value = savedPhone;
+        }
+    }
+
+    function getDefaultDiscount(book) {
+        if (['良品', '明霖', '奇鼎'].includes(book.publisher)) return 50;
+        if (book.publisher === '康軒') {
+            if (book.category === '自修') return 75;
+            if (['評量', '測驗卷', '講義', '自修評量'].includes(book.category)) return 65;
+            return 100;
+        }
+        return 100;
+    }
+
+    function getBookDiscount(book) {
+        const d = Number(book.discount);
+        if (book.discount !== undefined && book.discount !== '' && d >= 1 && d <= 100) {
+            return d;
+        }
+        return getDefaultDiscount(book);
+    }
+
+    function getUnitSalePrice(book) {
+        const price = Math.max(0, Number(book.price) || 0);
+        const disc = getBookDiscount(book);
+        return Math.round(price * disc / 100);
+    }
+
+    function formatDiscLabel(disc) {
+        if (disc >= 100) return '';
+        const zhe = Number((disc / 10).toFixed(2));
+        return `${zhe}折`;
+    }
+
+    function isFrontendVisible(book) {
+        const name = book.name || '';
+        const cat = book.category || '';
+        if (cat === '習寫簿') return false;
+        if (name.includes('甲本') || name.includes('乙本') || name.includes('習寫簿')) return false;
+        if (name.endsWith('甲') || name.endsWith('乙')) return false;
+        return true;
+    }
+
+    async function loadCatalog() {
+        showLoading('正在載入最新書單與價格...');
+        try {
+            const res = await fetch(`${API_URL}?action=getCatalog`);
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error || '載入失敗');
+
+            catalog = json.data.filter(isFrontendVisible);
+            skuMap = {};
+            const pubs = [];
+            catalog.forEach(b => {
+                b.discount = getBookDiscount(b);
+                b.salePrice = getUnitSalePrice(b);
+                skuMap[b.sku] = b;
+                if (b.publisher && !pubs.includes(b.publisher)) pubs.push(b.publisher);
+            });
+            currentPublisher = pubs[0] || '';
+            renderTabs();
+            renderBookList();
+        } catch (err) {
+            alert('書單載入失敗，請稍後再試：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function renderTabs() {
+        const pubs = [...new Set(catalog.map(b => b.publisher).filter(Boolean))];
+        document.getElementById('grade-tabs').innerHTML = GRADE_ORDER.map(g =>
+            `<button class="tab-btn ${g === currentGrade ? 'active' : ''}" onclick="setGrade('${escapeHtml(g)}')">${escapeHtml(g)}</button>`
+        ).join('');
+        document.getElementById('publisher-tabs').innerHTML = pubs.map(p =>
+            `<button class="tab-btn ${p === currentPublisher ? 'active' : ''}" onclick="setPublisher('${escapeHtml(p)}')">${escapeHtml(p)}</button>`
+        ).join('');
+
+        const versions = [...new Set(
+            catalog.filter(b => b.publisher === currentPublisher && b.grade === currentGrade)
+                   .map(b => b.version).filter(Boolean)
+        )];
+        const vTabs = document.getElementById('version-tabs');
+        if (versions.length > 1) {
+            vTabs.classList.remove('hidden');
+            if (currentVersion !== '全部' && !versions.includes(currentVersion)) currentVersion = '全部';
+            vTabs.innerHTML = ['全部', ...versions].map(v =>
+                `<button class="tab-btn ${v === currentVersion ? 'active' : ''}" onclick="setVersion('${escapeHtml(v)}')">${escapeHtml(v)}</button>`
+            ).join('');
+        } else {
+            vTabs.classList.add('hidden');
+            currentVersion = '全部';
+        }
+    }
+
+    function setGrade(g) { currentGrade = g; renderTabs(); renderBookList(); }
+    function setPublisher(p) { currentPublisher = p; currentVersion = '全部'; renderTabs(); renderBookList(); }
+    function setVersion(v) { currentVersion = v; renderTabs(); renderBookList(); }
+
+    function renderBookList() {
+        const container = document.getElementById('book-list');
+        let list = catalog.filter(b => b.grade === currentGrade && b.publisher === currentPublisher);
+        if (currentVersion !== '全部') list = list.filter(b => b.version === currentVersion);
+
+        if (!list.length) {
+            container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">此分類目前無書目</div>';
+            return;
+        }
+
+        const subjects = [...new Set(list.map(b => b.subject))].sort((a, b) => {
+            const ia = SUBJECT_ORDER.indexOf(a), ib = SUBJECT_ORDER.indexOf(b);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+
+        let html = '';
+        subjects.forEach(subj => {
+            html += `<div class="subject-group"><div class="subject-title">${escapeHtml(subj)}</div>`;
+            list.filter(b => b.subject === subj).forEach(b => {
+                const qty = cart[b.sku] || 0;
+                const safeSku = escapeHtml(b.sku);
+                const targetBadge = b.target === '教用'
+                    ? `<span class="badge badge-teach">教用</span>`
+                    : (b.target === '學用' ? `<span class="badge badge-student">學用</span>` : '');
+
+                let priceHtml = '';
+                if (b.price > 0) {
+                    if (b.discount < 100) {
+                        priceHtml = `<span class="badge badge-disc">${escapeHtml(formatDiscLabel(b.discount))}</span> <span class="price-orig">定價 $${b.price}</span> <span class="price-sale">優惠價 $${b.salePrice}</span>`;
+                    } else {
+                        priceHtml = `<span class="price-plain">$${b.salePrice}</span>`;
+                    }
+                    if (qty > 0) {
+                        priceHtml += ` <span class="subtotal-chip">小計 $${(b.salePrice * qty).toLocaleString()}</span>`;
+                    }
+                } else {
+                    priceHtml = `<span style="color:#94a3b8;">價格另計</span>`;
+                }
+
+                html += `
+                <div class="book-item ${qty > 0 ? 'selected-row' : ''}">
+                    <div class="book-info">
+                        <div class="book-name">
+                            <span>${escapeHtml(b.name)}</span>
+                            <span class="badge badge-cat">${escapeHtml(b.category)}</span>
+                            ${targetBadge}
+                        </div>
+                        <div class="book-meta">
+                            ${b.version ? `<span>適用：${escapeHtml(b.version)}</span>` : ''}
+                            ${priceHtml}
+                        </div>
+                    </div>
+                    <div class="qty-controls">
+                        <button class="qty-btn" onclick="changeQty('${safeSku}', -1)">-</button>
+                        <input type="number" min="0" max="999" class="qty-input" value="${qty}" onchange="setQty('${safeSku}', this.value)">
+                        <button class="qty-btn" onclick="changeQty('${safeSku}', 1)">+</button>
+                    </div>
+                </div>`;
+            });
+            html += `</div>`;
+        });
+        container.innerHTML = html;
+        updateTotals();
+    }
+
+    function changeQty(sku, delta) {
+        const next = Math.min(999, Math.max(0, (cart[sku] || 0) + delta));
+        if (next === 0) delete cart[sku]; else cart[sku] = next;
+        renderBookList();
+    }
+    function setQty(sku, val) {
+        let num = parseInt(val, 10) || 0;
+        if (num > 999) {
+            alert('單品項單次訂購數量上限為 999 本，若需更多請分單或來電 04-8392577 洽詢。');
+            num = 999;
+        }
+        num = Math.max(0, num);
+        if (num === 0) delete cart[sku]; else cart[sku] = num;
+        renderBookList();
+    }
+    function clearCart() { cart = {}; renderBookList(); }
+
+    function calculateCartTotals() {
+        let totalQty = 0, origTotal = 0, finalTotal = 0;
+        const itemList = [];
+        for (const sku in cart) {
+            const qty = cart[sku];
+            if (qty <= 0) continue;
+            const b = skuMap[sku];
+            if (!b) continue;
+            const origSub = b.price * qty;
+            const finalSub = b.salePrice * qty;
+            totalQty += qty;
+            origTotal += origSub;
+            finalTotal += finalSub;
+            itemList.push({ ...b, qty, origSub, finalSub });
+        }
+        return { totalQty, origTotal, finalTotal, savedTotal: origTotal - finalTotal, itemList };
+    }
+
+    function updateTotals() {
+        const t = calculateCartTotals();
+        document.getElementById('total-qty').innerText = t.totalQty;
+        document.getElementById('total-final').innerText = fmtMoney(t.finalTotal);
+        const subEl = document.getElementById('total-sub-line');
+        if (t.totalQty === 0) {
+            subEl.innerText = '尚未挑選書籍';
+        } else if (t.savedTotal > 0) {
+            subEl.innerHTML = `原價總計：${fmtMoney(t.origTotal)}（專案折扣共省下 <strong style="color:#15803d;">${fmtMoney(t.savedTotal)}</strong>）`;
+        } else {
+            subEl.innerText = `共挑選 ${t.itemList.length} 項書籍`;
+        }
+    }
+
+    function openCartModal() {
+        const body = document.getElementById('cart-modal-body');
+        const t = calculateCartTotals();
+        if (!t.itemList.length) {
+            body.innerHTML = '<div style="text-align:center; padding:25px; color:#64748b;">您尚未挑選任何書籍</div>';
+        } else {
+            let html = `<table class="cart-table">
+                <thead>
+                    <tr>
+                        <th>出版社 / 年級</th>
+                        <th>書名</th>
+                        <th class="num">定價</th>
+                        <th style="text-align:center;">折數</th>
+                        <th class="num">單價</th>
+                        <th style="text-align:center;">數量</th>
+                        <th class="num">小計</th>
+                    </tr>
+                </thead><tbody>`;
+            t.itemList.forEach(b => {
+                const hasDisc = b.discount < 100;
+                const safeSku = escapeHtml(b.sku);
+                html += `<tr>
+                    <td>${escapeHtml(b.publisher)}<br><small style="color:#64748b;">${escapeHtml(b.grade)} ${escapeHtml(b.subject)}</small></td>
+                    <td><strong>${escapeHtml(b.name)}</strong></td>
+                    <td class="num">${b.price > 0 && hasDisc ? '$' + b.price : '-'}</td>
+                    <td style="text-align:center;">${hasDisc ? escapeHtml(formatDiscLabel(b.discount)) : '-'}</td>
+                    <td class="num" style="color:#dc2626; font-weight:700;">${b.price > 0 ? '$' + b.salePrice : '另計'}</td>
+                    <td style="text-align:center; white-space:nowrap;">
+                        <button class="qty-btn" style="display:inline-flex;width:24px;height:24px;font-size:14px;" onclick="changeQty('${safeSku}', -1); openCartModal();">-</button>
+                        <strong style="margin:0 5px;">${b.qty}</strong>
+                        <button class="qty-btn" style="display:inline-flex;width:24px;height:24px;font-size:14px;" onclick="changeQty('${safeSku}', 1); openCartModal();">+</button>
+                    </td>
+                    <td class="num" style="font-weight:700;">${b.price > 0 ? '$' + b.finalSub.toLocaleString() : '-'}</td>
+                </tr>`;
+            });
+            html += `</tbody></table>
+                <div style="margin-top:12px; padding:10px 12px; background:#f8fafc; border-radius:8px; text-align:right; font-size:14px; line-height:1.8;">
+                    合計本數：<strong>${t.totalQty}</strong> 本
+                    ${t.savedTotal > 0 ? `｜ 原價總計：<strong>${fmtMoney(t.origTotal)}</strong> ｜ 折扣省下：<span style="color:#15803d; font-weight:700;">-${fmtMoney(t.savedTotal)}</span>` : ''}<br>
+                    優惠應付總金額：<span style="color:#dc2626; font-size:18px; font-weight:800;">${fmtMoney(t.finalTotal)}</span>
+                </div>`;
+            body.innerHTML = html;
+        }
+        document.getElementById('cart-modal').classList.add('show');
+    }
+
+    function printDraftReceipt() {
+        const t = calculateCartTotals();
+        if (!t.itemList.length) {
+            alert('您尚未挑選任何書籍，請先選書後再列印留底單喔！');
+            return;
+        }
+        const company = document.getElementById('cust-company').value.trim() || '（尚未填寫客戶名稱）';
+        const contact = document.getElementById('cust-contact').value.trim() || '（尚未填寫聯絡人）';
+        const phone = document.getElementById('cust-phone').value.trim() || '（尚未填寫電話）';
+        const email = document.getElementById('cust-email').value.trim() || '（尚未填寫 Email）';
+        const note = document.getElementById('buyer-note').value.trim();
+        const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+
+        renderAndPrintCustomerReceipt({
+            orderId: '草稿預覽單（尚未正式送出）',
+            isOfficial: false,
+            statusLabel: '草稿預覽',
+            dateTime: nowStr,
+            company, contact, phone, email, note,
+            totals: t
+        });
+    }
+
+    function renderAndPrintCustomerReceipt(receipt) {
+        const { orderId, isOfficial, statusLabel, dateTime, company, contact, phone, email, note, totals } = receipt;
+        const rowsHtml = totals.itemList.map((it, idx) => {
+            const hasDisc = Number(it.discount) < 100;
+            return `
+            <tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td style="text-align:center;">${escapeHtml(it.publisher)}</td>
+                <td style="text-align:center; white-space:nowrap; font-size:11.5px;">${escapeHtml(it.grade)} ${escapeHtml(it.subject)}</td>
+                <td><strong>${escapeHtml(it.name)}</strong> <span style="font-size:11px; color:#475569;">(${escapeHtml(it.version || '')} / ${escapeHtml(it.target || '學用')})</span></td>
+                <td class="num">${it.price > 0 && hasDisc ? '$' + it.price : '-'}</td>
+                <td style="text-align:center;">${hasDisc ? escapeHtml(formatDiscLabel(Number(it.discount))) : '-'}</td>
+                <td class="num">${it.price > 0 ? '$' + it.salePrice : '另計'}</td>
+                <td style="text-align:center; font-weight:700;">${it.qty}</td>
+                <td class="num" style="font-weight:700;">${it.price > 0 ? '$' + it.finalSub.toLocaleString() : '-'}</td>
+            </tr>`;
+        }).join('');
+
+        document.getElementById('print-area').innerHTML = `
+            <div class="receipt-header">
+                <div>
+                    <h1 class="receipt-title">鍠嘉文化教育用品社（有誠意書坊）</h1>
+                    <p class="receipt-sub">國小參考書・評量・測驗卷 線上訂購留底單</p>
+                </div>
+                <div style="text-align:right; font-size:12px;">
+                    <span style="display:inline-block; padding:3px 9px; border:1px solid #1e3a5f; border-radius:4px; font-weight:700; color:#1e3a5f;">
+                        ${isOfficial ? `正式訂購留底聯（${escapeHtml(statusLabel || '已送出')}）` : '訂購明細預覽聯'}
+                    </span>
+                </div>
+            </div>
+
+            <div class="receipt-meta-grid">
+                <div><strong>訂單編號：</strong><span style="font-family:Consolas,monospace;">${escapeHtml(orderId)}</span></div>
+                <div><strong>訂購 / 列印時間：</strong>${escapeHtml(dateTime)}</div>
+                <div><strong>客戶名稱：</strong>${escapeHtml(company)}</div>
+                <div><strong>聯絡人：</strong>${escapeHtml(contact)}</div>
+                <div><strong>連絡電話：</strong>${escapeHtml(phone)}</div>
+                <div><strong>Email：</strong>${escapeHtml(email)}</div>
+                ${note ? `<div style="grid-column: 1 / -1;"><strong>訂單備註：</strong>${escapeHtml(note)}</div>` : ''}
+            </div>
+
+            <table class="receipt-table">
+                <thead>
+                    <tr>
+                        <th style="width:32px;">項次</th>
+                        <th style="width:48px;">出版社</th>
+                        <th style="width:108px; white-space:nowrap;">年級/科目</th>
+                        <th>書名與版本</th>
+                        <th style="width:50px;">定價</th>
+                        <th style="width:46px;">折數</th>
+                        <th style="width:54px;">單價</th>
+                        <th style="width:40px;">數量</th>
+                        <th style="width:60px;">小計</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                </tbody>
+            </table>
+
+            <div class="receipt-summary">
+                <div style="font-size:12px; color:#475569; line-height:1.7; flex:1;">
+                    <strong>【訂購須知與留底說明】</strong><br>
+                    1. 本單為客戶訂購留底憑證，請妥善保存以利核對書目與金額。<br>
+                    2. 實際出貨品項與金額以本公司專人核對確認後為準。<br>
+                    3. 您可隨時至線上訂購系統輸入 Email <strong>${escapeHtml(email)}</strong> 與連絡電話查詢進度與補印帳單。
+                </div>
+                <div class="receipt-totals-box">
+                    <div style="display:flex; justify-content:space-between;"><span>訂購總本數：</span><strong>${totals.totalQty} 本</strong></div>
+                    ${totals.savedTotal > 0 ? `
+                    <div style="display:flex; justify-content:space-between;"><span>原價總計：</span><span>${fmtMoney(totals.origTotal)}</span></div>
+                    <div style="display:flex; justify-content:space-between; color:#15803d;"><span>專案折扣省下：</span><span>-${fmtMoney(totals.savedTotal)}</span></div>
+                    ` : ''}
+                    <div style="display:flex; justify-content:space-between; border-top:1px solid #cbd5e1; margin-top:4px; padding-top:4px; font-size:16px; color:#dc2626;">
+                        <strong>應付總金額：</strong><strong>${fmtMoney(totals.finalTotal)}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="receipt-footer">
+                <div>鍠嘉文化教育用品社（有誠意書坊）｜彰化縣員林市員大路一段250巷15號</div>
+                <div>電話：04-8392577 ｜ Email：kingwolfe01@gmail.com</div>
+            </div>
+        `;
+
+        const origTitle = document.title;
+        document.title = `訂購留底單_${company}_${isOfficial ? orderId : '預覽'}`;
+        window.print();
+        document.title = origTitle;
+        document.getElementById('print-area').innerHTML = '';
+    }
+
+    async function submitOnlineOrder() {
+        if (isSubmittingOrder) return;
+
+        const company = document.getElementById('cust-company').value.trim();
+        const contact = document.getElementById('cust-contact').value.trim();
+        const phone = document.getElementById('cust-phone').value.trim();
+        const email = document.getElementById('cust-email').value.trim();
+        const note = document.getElementById('buyer-note').value.trim();
+        const t = calculateCartTotals();
+
+        if (!company || !contact || !phone || !email) {
+            alert('請完整填寫「客戶名稱」、「聯絡人」、「連絡電話」與「Email」四項必填資料喔！');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (!email.includes('@')) {
+            alert('請輸入正確的 Email 格式（例如 example@gmail.com），才能於日後查詢訂單與補印帳單喔！');
+            document.getElementById('cust-email').focus();
+            return;
+        }
+        if (!t.itemList.length) {
+            alert('您還沒有挑選任何書籍喔！');
+            return;
+        }
+
+        if (!confirm(`確認送出訂購單？
+客戶名稱：${company}
+聯絡人：${contact}（${phone}）
+Email：${email}
+總本數：${t.totalQty} 本
+應付總金額：${fmtMoney(t.finalTotal)}`)) return;
+
+        const itemsPayload = t.itemList.map(it => ({
+            sku: it.sku,
+            qty: it.qty
+        }));
+
+        const requestId = genRequestId();
+        isSubmittingOrder = true;
+        const submitBtn = document.getElementById('order-submit-btn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = '傳送中...';
+        }
+
+        showLoading('正在安全傳送您的訂單，請勿關閉視窗...');
+        try {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: 'submitOnlineOrder',
+                    requestId: requestId,
+                    customerName: company,
+                    contactPerson: contact,
+                    phone: phone,
+                    email: email,
+                    note: note,
+                    items: itemsPayload
+                })
+            });
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error || '送出失敗');
+
+            lastSubmittedReceipt = {
+                orderId: json.orderId,
+                isOfficial: true,
+                statusLabel: '待處理',
+                dateTime: json.dateTime,
+                company, contact, phone, email, note,
+                totals: t
+            };
+
+            const orderedSummary = t.itemList.map(it =>
+                `<li>${escapeHtml(it.publisher)} ${escapeHtml(it.grade)} ${escapeHtml(it.name)} × <strong>${it.qty}</strong>（單價 $${it.salePrice}，小計 $${it.finalSub.toLocaleString()}）</li>`
+            ).join('');
+
+            document.getElementById('success-modal-body').innerHTML = `
+                <div class="success-box">
+                    <div style="font-size:44px; margin-bottom:6px;">🎉</div>
+                    <h3 style="margin:0 0 6px 0; color:#15803d;">感謝您的訂購！</h3>
+                    <p style="margin:0; font-size:14px; color:#475569;">您的訂單已傳送至鍠嘉文化（有誠意書坊），我們將盡快為您核對備書。</p>
+                    <div class="order-id-pill">訂單編號：${escapeHtml(json.orderId)}</div>
+                    <p style="font-size:13px; color:#b45309; font-weight:600; margin:4px 0 10px 0;">
+                        💡 可點擊下方「列印 / 另存 PDF 留底訂購單」保存收據，或隨時以 Email + 連絡電話查詢補印！
+                    </p>
+                </div>
+                <div style="background:#f8fafc; padding:12px; border-radius:8px; font-size:13px; border:1px solid #e2e8f0; line-height:1.7;">
+                    <strong>客戶名稱：</strong>${escapeHtml(company)} ｜ <strong>聯絡人：</strong>${escapeHtml(contact)} (${escapeHtml(phone)})<br>
+                    <strong>查詢用 Email：</strong>${escapeHtml(email)}<br>
+                    <strong>總本數：</strong>${t.totalQty} 本 ｜ <strong>應付總金額：</strong><span style="color:#dc2626; font-size:16px; font-weight:800;">${fmtMoney(t.finalTotal)}</span>
+                    <ul style="margin:8px 0 0 0; padding-left:18px; line-height:1.6;">${orderedSummary}</ul>
+                </div>
+            `;
+
+            document.getElementById('success-print-btn').onclick = () => {
+                renderAndPrintCustomerReceipt(lastSubmittedReceipt);
+            };
+
+            cart = {};
+            document.getElementById('buyer-note').value = '';
+            renderBookList();
+            document.getElementById('success-modal').classList.add('show');
+        } catch (err) {
+            alert('訂單送出失敗，請稍後再試：' + err.message);
+        } finally {
+            isSubmittingOrder = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '確認送出訂單';
+            }
+            hideLoading();
+        }
+    }
+
+    async function searchOrdersByEmail() {
+        const email = document.getElementById('query-email-input').value.trim();
+        const phone = document.getElementById('query-phone-input').value.trim();
+        if (!email || !email.includes('@')) {
+            alert('請輸入正確的 Email 地址！');
+            document.getElementById('query-email-input').focus();
+            return;
+        }
+        if (!phone || phone.replace(/\D/g, '').length < 4) {
+            alert('請輸入下單時的連絡電話（或至少輸入電話末 4 碼）進行身分核對！');
+            document.getElementById('query-phone-input').focus();
+            return;
+        }
+
+        showLoading('正在核對資料並查詢訂購紀錄...');
+        try {
+            const qs = new URLSearchParams({
+                action: 'getOrdersByEmail',
+                email: email,
+                phone: phone
+            }).toString();
+            const res = await fetch(`${API_URL}?${qs}`);
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error || '查詢失敗');
+
+            queriedOrders = json.data || [];
+            renderQueriedOrders(email);
+        } catch (err) {
+            alert('查詢失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function renderQueriedOrders(email) {
+        const area = document.getElementById('query-results-area');
+        if (!queriedOrders.length) {
+            area.innerHTML = `
+                <div class="card" style="text-align:center; padding:32px 16px; color:#64748b;">
+                    <div style="font-size:36px; margin-bottom:8px;">📭</div>
+                    <strong>查無與「${escapeHtml(email)}」及該電話相符的線上訂購紀錄</strong><br>
+                    <span style="font-size:13px;">請確認輸入的 Email 與連絡電話是否與下單時一致，或來電 04-8392577 洽詢。</span>
+                </div>`;
+            return;
+        }
+
+        area.innerHTML = queriedOrders.map((o, idx) => {
+            let badgeStyle = 'background:#fef3c7; color:#b45309; border:1px solid #fcd34d;';
+            let statusDisplay = o.status;
+            if (o.status === '已叫貨') {
+                badgeStyle = 'background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;';
+                statusDisplay = '已叫貨（備貨中）';
+            } else if (o.status === '已到貨') {
+                badgeStyle = 'background:#ccfbf1; color:#0f766e; border:1px solid #5eead4;';
+                statusDisplay = '📦 書籍已到店，可聯繫取書';
+            } else if (o.status === '已出貨') {
+                badgeStyle = 'background:#dcfce7; color:#15803d; border:1px solid #86efac;';
+            } else if (o.status === '已取消' || o.status === '作廢') {
+                badgeStyle = 'background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;';
+            }
+
+            const safeOrderId = escapeHtml(o.orderId);
+            return `
+            <div class="order-history-card">
+                <div class="oh-top">
+                    <div>
+                        <span class="oh-id">${safeOrderId}</span>
+                        <span style="font-size:12px; color:#64748b; margin-left:8px;">${escapeHtml(o.dateTime)}</span>
+                    </div>
+                    <span class="badge" style="${badgeStyle}">${escapeHtml(statusDisplay)}</span>
+                </div>
+                <div class="oh-meta">
+                    <strong>客戶名稱：</strong>${escapeHtml(o.customerName)}（聯絡人：${escapeHtml(o.contactPerson || '-')} / 電話：${escapeHtml(o.phone || '-')}）<br>
+                    <strong>訂購本數：</strong>${o.totalQty} 本 ｜
+                    <strong>應付總金額：</strong><span style="color:#dc2626; font-weight:800; font-size:15px;">${fmtMoney(o.finalTotal)}</span>
+                    ${o.note ? `<br><strong>備註：</strong>${escapeHtml(o.note)}` : ''}
+                </div>
+                <div class="oh-actions">
+                    <button class="btn-outline" onclick="toggleOrderDetailBox('${safeOrderId}', ${idx})">📄 檢視書目明細</button>
+                    <button class="btn-print" onclick="reprintCustomerOrder('${safeOrderId}', ${idx})">🖨️ 補印留底帳單</button>
+                </div>
+                <div class="oh-detail-box hidden" id="oh-detail-${idx}"></div>
+            </div>`;
+        }).join('');
+    }
+
+    async function fetchEnrichedOrderDetails(orderId) {
+        const email = document.getElementById('query-email-input').value.trim();
+        const phone = document.getElementById('query-phone-input').value.trim();
+        const qs = new URLSearchParams({
+            action: 'getOrderDetail',
+            orderId: orderId,
+            email: email,
+            phone: phone
+        }).toString();
+        const res = await fetch(`${API_URL}?${qs}`);
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || '讀取明細失敗');
+
+        let origTotal = 0, finalTotal = 0, totalQty = 0;
+        const itemList = (json.data || []).map(d => {
+            const b = skuMap[d.sku] || {};
+            const price = Number(d.price) || Number(b.price) || 0;
+            const discount = (d.discount !== undefined && Number(d.discount) > 0) ? Number(d.discount) : (b.discount || 100);
+            const salePrice = (d.unitPrice !== undefined && d.unitPrice !== '') ? Number(d.unitPrice) : Math.round(price * discount / 100);
+            const finalSub = (d.subTotal !== undefined && d.subTotal !== '') ? Number(d.subTotal) : (salePrice * d.qty);
+            const origSub = price * d.qty;
+
+            totalQty += d.qty;
+            origTotal += origSub;
+            finalTotal += finalSub;
+
+            return {
+                sku: d.sku,
+                publisher: d.publisher || b.publisher || '',
+                grade: d.grade || b.grade || '',
+                subject: d.subject || b.subject || '',
+                name: d.name || b.name || '',
+                version: b.version || '',
+                target: b.target || '',
+                price, discount, salePrice, qty: d.qty, origSub, finalSub
+            };
+        });
+        return { totalQty, origTotal, finalTotal, savedTotal: origTotal - finalTotal, itemList };
+    }
+
+    async function toggleOrderDetailBox(orderId, idx) {
+        const box = document.getElementById(`oh-detail-${idx}`);
+        if (!box.classList.contains('hidden')) {
+            box.classList.add('hidden');
+            return;
+        }
+        showLoading('讀取書目明細...');
+        try {
+            const totals = await fetchEnrichedOrderDetails(orderId);
+            if (!totals.itemList.length) {
+                box.innerHTML = '<div style="color:#64748b; font-size:13px;">此訂單無書籍明細。</div>';
+            } else {
+                let html = `<table class="cart-table"><thead><tr>
+                    <th>出版社</th><th>年級/科目</th><th>書名</th>
+                    <th class="num">定價</th><th style="text-align:center;">折數</th><th class="num">單價</th><th style="text-align:center;">數量</th><th class="num">小計</th>
+                </tr></thead><tbody>`;
+                totals.itemList.forEach(it => {
+                    const hasDisc = it.discount < 100;
+                    html += `<tr>
+                        <td>${escapeHtml(it.publisher)}</td>
+                        <td>${escapeHtml(it.grade)} ${escapeHtml(it.subject)}</td>
+                        <td><strong>${escapeHtml(it.name)}</strong></td>
+                        <td class="num">${it.price > 0 && hasDisc ? '$' + it.price : '-'}</td>
+                        <td style="text-align:center;">${hasDisc ? escapeHtml(formatDiscLabel(it.discount)) : '-'}</td>
+                        <td class="num">${it.price > 0 ? '$' + it.salePrice : '-'}</td>
+                        <td style="text-align:center;">${it.qty}</td>
+                        <td class="num" style="font-weight:700;">${it.price > 0 ? '$' + it.finalSub.toLocaleString() : '-'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                box.innerHTML = html;
+            }
+            box.classList.remove('hidden');
+        } catch (err) {
+            alert('讀取明細失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function reprintCustomerOrder(orderId, idx) {
+        const o = queriedOrders[idx];
+        if (!o) return;
+        showLoading('正在產生留底帳單...');
+        try {
+            const totals = await fetchEnrichedOrderDetails(orderId);
+            hideLoading();
+            renderAndPrintCustomerReceipt({
+                orderId: o.orderId,
+                isOfficial: true,
+                statusLabel: o.status,
+                dateTime: o.dateTime,
+                company: o.customerName || o.targetName,
+                contact: o.contactPerson || '-',
+                phone: o.phone || '-',
+                email: o.email || document.getElementById('query-email-input').value.trim(),
+                note: o.note || '',
+                totals: totals
+            });
+        } catch (err) {
+            hideLoading();
+            alert('補印帳單失敗：' + err.message);
+        }
+    }
+
+    window.onload = loadCatalog;
+</script>
+</body>
+</html>
