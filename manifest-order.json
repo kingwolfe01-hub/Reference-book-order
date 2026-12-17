@@ -1,0 +1,17 @@
+{
+  "name": "鍠嘉文化｜有誠意書坊 線上訂購單",
+  "short_name": "有誠意書坊訂購",
+  "description": "鍠嘉文化教育用品社（有誠意書坊）國小參考書・評量・測驗卷線上訂購與帳單查詢系統",
+  "start_url": "./order.html",
+  "display": "standalone",
+  "background_color": "#f1f4f8",
+  "theme_color": "#1e3a5f",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%231e3a5f'/%3E%3Crect x='24' y='24' width='464' height='464' rx='90' fill='none' stroke='%23f59e0b' stroke-width='16'/%3E%3Ctext x='256' y='345' font-family='Microsoft JhengHei, sans-serif' font-size='280' font-weight='900' fill='%23fbbf24' text-anchor='middle'%3E%E9%8D%A0%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
