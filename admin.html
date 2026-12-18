@@ -16,7 +16,7 @@
       }
     </script>
     <title>訂購與進銷管理後台｜鍠嘉文化教育用品社（有誠意書坊）</title>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
     <style>
         :root {
             --navy: #1e3a5f;
@@ -362,6 +362,35 @@
             .pdf-cell-header { text-align: left; font-weight: bold; background-color: #f7fafc; white-space: nowrap; }
             .pdf-cell-invalid { background-color: #e2e8f0; }
             .pdf-cell-valid { background-color: #ffffff; color: #dc2626; font-weight: bold; font-size: 14.5px; }
+        }
+
+        /* Quagga2 一維條碼鏡頭掃描視窗樣式 */
+        .quagga-viewport {
+            position: relative; width: 100%; height: 270px;
+            border-radius: 10px; overflow: hidden; background: #0f172a;
+        }
+        .quagga-viewport video, .quagga-viewport canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover;
+        }
+        .quagga-viewport canvas.drawingBuffer {
+            pointer-events: none;
+        }
+        .scanner-aim-overlay {
+            position: absolute; inset: 0; pointer-events: none; z-index: 10;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .scanner-aim-box {
+            width: 84%; height: 48%;
+            border: 2px solid rgba(52, 211, 153, 0.9);
+            border-radius: 8px;
+            box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45);
+            position: relative;
+        }
+        .scanner-aim-line {
+            position: absolute; left: 4%; right: 4%; top: 50%; height: 2px;
+            background: rgba(239, 68, 68, 0.85);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
         }
     </style>
 </head>
@@ -779,11 +808,11 @@
     </div>
 </div>
 
-<!-- 手機／平板鏡頭條碼掃描 Modal -->
+<!-- 手機／平板鏡頭條碼掃描 Modal (Quagga2 一維條碼專用引擎) -->
 <div class="modal-overlay" id="camera-scanner-modal">
     <div class="modal-box" style="max-width:520px;">
         <div class="modal-header" style="background:#0d9488;">
-            <span>📷 鏡頭條碼掃描（ISBN / 13碼 / 料號）</span>
+            <span>📷 一維條碼掃描（Quagga2 強化版）</span>
             <button class="modal-close" onclick="closeCameraScanner()">&times;</button>
         </div>
         <div class="modal-body" style="padding:14px;">
@@ -794,13 +823,26 @@
                 <span style="font-size:11.5px; color:#0f766e;">防連刷冷卻：1.5 秒</span>
             </div>
 
-            <div id="camera-reader" style="width:100%; border-radius:8px; overflow:hidden; background:#0f172a; min-height:240px;"></div>
-
-            <div id="cam-last-result" style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; font-size:13px; color:#334155; text-align:center;">
-                請將書本封底條碼對準上方中央掃描框（建議傾斜 10° 避免反光）
+            <div id="cam-last-result" style="margin-bottom:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; font-size:13px; color:#334155; text-align:center;">
+                請將<strong>單一組條碼</strong>水平對準紅線，距離約 15～20 公分
             </div>
+
+            <div class="quagga-viewport">
+                <div id="camera-reader" style="width:100%; height:100%;"></div>
+                <div class="scanner-aim-overlay">
+                    <div class="scanner-aim-box">
+                        <div class="scanner-aim-line"></div>
+                    </div>
+                </div>
+            </div>
+
+            <input type="file" id="cam-photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoBarcodeScan(this)">
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer" style="justify-content:space-between;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-sm" style="background:#fffbeb; border-color:#f59e0b; color:#92400e;" onclick="document.getElementById('cam-photo-input').click()">📸 拍照辨識</button>
+                <button class="btn-sm" id="cam-restart-btn" style="display:none; background:#eff6ff; border-color:#3b82f6; color:#1d4ed8;" onclick="startQuaggaLive()">🔄 重啟即時鏡頭</button>
+            </div>
             <button class="btn-sm" onclick="closeCameraScanner()">關閉鏡頭</button>
         </div>
     </div>
@@ -1745,99 +1787,265 @@
     }
 
     // ==========================================
-    // 手機／平板鏡頭條碼掃描模組（html5-qrcode，1.5 秒防連刷）
+    // 手機／平板鏡頭條碼掃描模組（Quagga2 一維條碼專用引擎 + 拍照辨識備援）
     // ==========================================
-    let html5QrScanner = null;
+    let quaggaRunning = false;
     let lastScannedCode = '';
     let lastScannedAt = 0;
+    let unknownCandidateCode = '';
+    let unknownCandidateCount = 0;
 
-    async function openCameraScanner() {
+    const QUAGGA_READERS = [
+        'ean_reader',
+        'ean_8_reader',
+        'code_128_reader',
+        'code_39_reader',
+        'upc_reader',
+        'upc_e_reader'
+    ];
+
+    function stopQuaggaStream() {
+        if (typeof Quagga !== 'undefined') {
+            try { Quagga.offDetected(onQuaggaDetected); } catch (e) {}
+            try { Quagga.stop(); } catch (e) {}
+        }
+        quaggaRunning = false;
+        const readerEl = document.getElementById('camera-reader');
+        if (readerEl) {
+            const videos = readerEl.querySelectorAll('video');
+            videos.forEach(v => {
+                try {
+                    if (v.srcObject) {
+                        v.srcObject.getTracks().forEach(t => t.stop());
+                        v.srcObject = null;
+                    }
+                } catch (e) {}
+            });
+            readerEl.innerHTML = '';
+        }
+    }
+
+    function onQuaggaDetected(result) {
+        if (!result || !result.codeResult || !result.codeResult.code) return;
+
+        // 過濾雜訊：計算解碼平均誤差率，過高直接忽略
+        const decodedCodes = result.codeResult.decodedCodes || [];
+        const errors = decodedCodes.filter(x => x.error !== undefined).map(x => x.error);
+        if (errors.length > 0) {
+            const avgError = errors.reduce((a, b) => a + b, 0) / errors.length;
+            if (avgError > 0.16) return;
+        }
+
+        const cleaned = String(result.codeResult.code || '').trim().replace(/-/g, '');
+        if (!cleaned || cleaned.length < 6) return;
+
+        const now = Date.now();
+        // 1.5 秒防連刷冷卻鎖
+        if (cleaned === lastScannedCode && (now - lastScannedAt) < 1500) {
+            return;
+        }
+
+        // 智慧防誤判：若條碼已存在於商品主檔，立即採認；若查無條碼，需連續 3 次一致才顯示查無，避免雜訊誤報
+        const existsInCatalog = !!barcodeMap[cleaned];
+        if (!existsInCatalog) {
+            if (cleaned === unknownCandidateCode) {
+                unknownCandidateCount++;
+            } else {
+                unknownCandidateCode = cleaned;
+                unknownCandidateCount = 1;
+            }
+            if (unknownCandidateCount < 3) return;
+            unknownCandidateCode = '';
+            unknownCandidateCount = 0;
+        } else {
+            unknownCandidateCode = '';
+            unknownCandidateCount = 0;
+        }
+
+        lastScannedCode = cleaned;
+        lastScannedAt = now;
+
+        const statusEl = document.getElementById('cam-last-result');
+        const res = handleBarcodeScan(cleaned);
+        if (res && res.found) {
+            statusEl.style.background = '#dcfce7';
+            statusEl.style.color = '#166534';
+            statusEl.innerHTML = `✅ <strong>${escapeHtml(res.book.publisher)} ${escapeHtml(res.book.name)}</strong><br>已累計數量：<strong>${res.qty}</strong> 本（條碼：${escapeHtml(cleaned)}）`;
+        } else {
+            statusEl.style.background = '#fee2e2';
+            statusEl.style.color = '#b91c1c';
+            statusEl.innerHTML = `❌ 查無此條碼：<strong>${escapeHtml(cleaned)}</strong>`;
+        }
+
+        const isContinuous = document.getElementById('cam-continuous-mode').checked;
+        if (!isContinuous) {
+            setTimeout(() => closeCameraScanner(), 450);
+        }
+    }
+
+    function openCameraScanner() {
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
             alert('⚠️ 瀏覽器安全限制：鏡頭掃碼必須在 https:// 網址（如 GitHub Pages）或 localhost 環境下才能開啟相機權限。');
             return;
         }
-        if (typeof Html5Qrcode === 'undefined') {
-            alert('⚠️ 掃碼模組尚未載入完成，請確認網路連線正常後重新整理頁面。');
+        if (typeof Quagga === 'undefined') {
+            alert('⚠️ Quagga2 掃碼引擎尚未載入完成，請確認網路連線正常後重新整理頁面。');
             return;
         }
 
         document.getElementById('camera-scanner-modal').classList.add('show');
+        lastScannedCode = '';
+        lastScannedAt = 0;
+        unknownCandidateCode = '';
+        unknownCandidateCount = 0;
+        startQuaggaLive();
+    }
+
+    function startQuaggaLive() {
+        stopQuaggaStream();
+        const restartBtn = document.getElementById('cam-restart-btn');
+        if (restartBtn) restartBtn.style.display = 'none';
+
         const statusEl = document.getElementById('cam-last-result');
         statusEl.style.background = '#f8fafc';
         statusEl.style.color = '#334155';
-        statusEl.innerText = '正在啟動後置鏡頭，請允許相機權限...';
+        statusEl.innerText = '正在啟動後置鏡頭（Quagga2 HD），請允許相機權限...';
 
-        lastScannedCode = '';
-        lastScannedAt = 0;
+        const targetEl = document.getElementById('camera-reader');
+        Quagga.init({
+            inputStream: {
+                name: 'Live',
+                type: 'LiveStream',
+                target: targetEl,
+                constraints: {
+                    facingMode: 'environment',
+                    width: { min: 640, ideal: 1280 },
+                    height: { min: 480, ideal: 720 }
+                },
+                area: {
+                    top: '22%',
+                    right: '8%',
+                    left: '8%',
+                    bottom: '22%'
+                }
+            },
+            locator: {
+                patchSize: 'medium',
+                halfSample: true
+            },
+            numOfWorkers: 0,
+            frequency: 10,
+            decoder: {
+                readers: QUAGGA_READERS,
+                multiple: false
+            },
+            locate: true
+        }, function(err) {
+            if (err) {
+                statusEl.style.background = '#fee2e2';
+                statusEl.style.color = '#b91c1c';
+                statusEl.innerText = '❌ 無法啟動相機：' + (err.message || err) + '（可改用左下角「📸 拍照辨識」）';
+                if (restartBtn) restartBtn.style.display = 'inline-block';
+                return;
+            }
+            Quagga.onDetected(onQuaggaDetected);
+            Quagga.start();
+            quaggaRunning = true;
+            statusEl.innerHTML = '📷 鏡頭已啟動！請將<strong>單一組條碼</strong>水平對準紅線（距離約 15～20 公分）';
+        });
+    }
+
+    function closeCameraScanner() {
+        document.getElementById('camera-scanner-modal').classList.remove('show');
+        stopQuaggaStream();
+    }
+
+    // 拍照辨識備援：將照片縮放至適當解析度，並依序嘗試多種 patchSize 提高一維條碼辨識率
+    function resizeImageToDataUrl(file, maxDim) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('讀取照片失敗'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('載入照片失敗'));
+                img.onload = () => {
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const ratio = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * ratio);
+                        h = Math.round(h * ratio);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.92));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function decodeSingleWithQuagga(dataUrl, patchSize, halfSample) {
+        return new Promise((resolve) => {
+            Quagga.decodeSingle({
+                src: dataUrl,
+                numOfWorkers: 0,
+                inputStream: { size: 1200 },
+                locator: { patchSize: patchSize, halfSample: halfSample },
+                decoder: { readers: QUAGGA_READERS },
+                locate: true
+            }, function(result) {
+                if (result && result.codeResult && result.codeResult.code) {
+                    resolve(result.codeResult.code);
+                } else {
+                    resolve(null);
+                }
+            });
+        });
+    }
+
+    async function handlePhotoBarcodeScan(inputEl) {
+        const file = inputEl.files && inputEl.files[0];
+        inputEl.value = '';
+        if (!file) return;
+
+        stopQuaggaStream();
+        const restartBtn = document.getElementById('cam-restart-btn');
+        if (restartBtn) restartBtn.style.display = 'inline-block';
+
+        const statusEl = document.getElementById('cam-last-result');
+        statusEl.style.background = '#eff6ff';
+        statusEl.style.color = '#1d4ed8';
+        statusEl.innerText = '🔍 正在以 Quagga2 高精度解析照片中的條碼...';
 
         try {
-            if (!html5QrScanner) {
-                html5QrScanner = new Html5Qrcode('camera-reader');
+            const dataUrl = await resizeImageToDataUrl(file, 1400);
+            let decodedText = await decodeSingleWithQuagga(dataUrl, 'medium', true);
+            if (!decodedText) decodedText = await decodeSingleWithQuagga(dataUrl, 'large', false);
+            if (!decodedText) decodedText = await decodeSingleWithQuagga(dataUrl, 'small', true);
+
+            if (!decodedText) {
+                throw new Error('照片中未偵測到清晰條碼');
             }
-            const formatsToSupport = [
-                Html5QrcodeSupportedFormats.EAN_13,
-                Html5QrcodeSupportedFormats.EAN_8,
-                Html5QrcodeSupportedFormats.CODE_128,
-                Html5QrcodeSupportedFormats.CODE_39,
-                Html5QrcodeSupportedFormats.UPC_A,
-                Html5QrcodeSupportedFormats.UPC_E,
-                Html5QrcodeSupportedFormats.QR_CODE
-            ];
 
-            await html5QrScanner.start(
-                { facingMode: 'environment' },
-                {
-                    fps: 10,
-                    qrbox: { width: 260, height: 110 },
-                    formatsToSupport: formatsToSupport
-                },
-                (decodedText) => {
-                    const now = Date.now();
-                    const cleaned = String(decodedText || '').trim().replace(/-/g, '');
-                    if (!cleaned) return;
-
-                    // 1.5 秒防連刷冷卻鎖
-                    if (cleaned === lastScannedCode && (now - lastScannedAt) < 1500) {
-                        return;
-                    }
-                    lastScannedCode = cleaned;
-                    lastScannedAt = now;
-
-                    const res = handleBarcodeScan(cleaned);
-                    if (res && res.found) {
-                        statusEl.style.background = '#dcfce7';
-                        statusEl.style.color = '#166534';
-                        statusEl.innerHTML = `✅ <strong>${escapeHtml(res.book.publisher)} ${escapeHtml(res.book.name)}</strong><br>已累計數量：<strong>${res.qty}</strong> 本（條碼：${escapeHtml(cleaned)}）`;
-                    } else {
-                        statusEl.style.background = '#fee2e2';
-                        statusEl.style.color = '#b91c1c';
-                        statusEl.innerHTML = `❌ 查無此條碼：<strong>${escapeHtml(cleaned)}</strong>`;
-                    }
-
-                    const isContinuous = document.getElementById('cam-continuous-mode').checked;
-                    if (!isContinuous) {
-                        setTimeout(() => closeCameraScanner(), 450);
-                    }
-                },
-                () => {}
-            );
-
-            statusEl.innerText = '📷 鏡頭已啟動！請將書本條碼對準中央掃描框（建議略傾斜避免反光）';
+            const cleaned = String(decodedText).trim().replace(/-/g, '');
+            const res = handleBarcodeScan(cleaned);
+            if (res && res.found) {
+                statusEl.style.background = '#dcfce7';
+                statusEl.style.color = '#166534';
+                statusEl.innerHTML = `✅ <strong>${escapeHtml(res.book.publisher)} ${escapeHtml(res.book.name)}</strong><br>已累計數量：<strong>${res.qty}</strong> 本（條碼：${escapeHtml(cleaned)}）`;
+            } else {
+                statusEl.style.background = '#fee2e2';
+                statusEl.style.color = '#b91c1c';
+                statusEl.innerHTML = `❌ 查無此條碼：<strong>${escapeHtml(cleaned)}</strong>`;
+            }
         } catch (err) {
             statusEl.style.background = '#fee2e2';
             statusEl.style.color = '#b91c1c';
-            statusEl.innerText = '❌ 無法啟動相機：' + (err && err.message ? err.message : err);
-        }
-    }
-
-    async function closeCameraScanner() {
-        document.getElementById('camera-scanner-modal').classList.remove('show');
-        if (html5QrScanner) {
-            try {
-                if (html5QrScanner.isScanning) {
-                    await html5QrScanner.stop();
-                }
-            } catch (e) {}
+            statusEl.innerText = '❌ 照片中無法辨識條碼，請拉近對準單一組條碼重拍（避開反光）。';
         }
     }
 
