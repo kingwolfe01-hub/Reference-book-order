@@ -471,6 +471,54 @@
             .bottom-bar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px; }
             #app-ui { padding-bottom: calc(135px + env(safe-area-inset-bottom, 0px)); }
         }
+
+        /* ⚡ 掃碼快刷明細區與省力工具列樣式 */
+        .scan-tools-extra {
+            display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+            margin-top: 8px; padding: 8px 10px; background: #f8fafc;
+            border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px;
+        }
+        .mult-btn {
+            padding: 4px 8px; border: 1px solid #cbd5e1; background: white;
+            border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; color: #334155;
+        }
+        .mult-btn.active { background: var(--navy); color: white; border-color: var(--navy); }
+        .mult-input {
+            width: 50px; padding: 4px 4px; border: 1px solid var(--blue); border-radius: 5px;
+            text-align: center; font-weight: 800; font-size: 13px; color: var(--navy);
+        }
+        .unknown-bc-bar {
+            margin-top: 8px; padding: 9px 12px; background: #fef2f2;
+            border: 1px solid #fca5a5; border-left: 4px solid #dc2626;
+            border-radius: 8px; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: #991b1b;
+        }
+        .pub-suggest-pill {
+            display: inline-flex; align-items: center; gap: 4px; margin-left: 8px;
+            padding: 2px 8px; background: #dcfce7; color: #166534;
+            border: 1px solid #86efac; border-radius: 12px; font-size: 11.5px;
+            font-weight: 700; cursor: pointer;
+        }
+        .pub-suggest-pill:hover { background: #bbf7d0; }
+        .live-scan-card {
+            border: 2px solid #93c5fd; background: rgba(255,255,255,0.99);
+        }
+        .live-scan-header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .scan-row-latest {
+            background: #ecfdf5 !important;
+            box-shadow: inset 4px 0 0 #10b981;
+        }
+        .manual-catalog-toggle-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #eef2f7; border: 1px solid #cbd5e1; border-radius: 10px;
+            padding: 10px 14px; margin-bottom: 12px; cursor: pointer;
+            font-weight: 700; color: var(--navy); font-size: 14px; user-select: none;
+        }
+        .manual-catalog-toggle-bar:hover { background: #e2e8f0; }
     </style>
 </head>
 <body>
@@ -647,8 +695,11 @@
 
                 <div class="form-grid">
                     <div class="form-group">
-                        <label id="target-label">訂購人姓名 / 學校單位 *</label>
-                        <input type="text" id="target-name" placeholder="請輸入學校、老師或客戶名稱">
+                        <label style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                            <span id="target-label">訂購人姓名 / 學校單位 *</span>
+                            <span id="target-pub-suggest"></span>
+                        </label>
+                        <input type="text" id="target-name" placeholder="請輸入學校、老師或客戶名稱" oninput="updatePubSuggestUI()">
                     </div>
                     <div class="form-group">
                         <label>單據備註（選填）</label>
@@ -660,7 +711,7 @@
                 <div class="tools-row">
                     <div class="barcode-bar">
                         <span style="font-size:17px;">🔫</span>
-                        <input type="text" id="barcode-input" placeholder="刷條碼（ISBN / 13碼 / 康軒12碼 / 料號）Enter +1" autocomplete="off">
+                        <input type="text" id="barcode-input" placeholder="刷條碼（ISBN / 13碼 / 康軒12碼 / 7碼電腦編號）Enter 加入" autocomplete="off">
                         <button class="barcode-btn" onclick="handleBarcodeScan()">加入</button>
                         <button class="barcode-btn" style="background:#0d9488;" onclick="openCameraScanner()" title="使用手機或平板後置鏡頭掃描條碼">📷 鏡頭掃碼</button>
                     </div>
@@ -672,8 +723,51 @@
                         <button class="btn-sm" onclick="resetDefaultDiscounts()">預設</button>
                     </div>
                 </div>
+
+                <!-- 掃碼倍數、撤銷上一筆、鎖定焦點工具列 -->
+                <div class="scan-tools-extra">
+                    <span style="font-weight:700; color:#334155;">⚡ 每次刷入數量：</span>
+                    <input type="number" id="scan-qty-mult" class="mult-input" min="1" max="999" value="1" oninput="syncMultButtons()">
+                    <button type="button" class="mult-btn active" data-mult="1" onclick="setScanMult(1)">×1</button>
+                    <button type="button" class="mult-btn" data-mult="5" onclick="setScanMult(5)">×5</button>
+                    <button type="button" class="mult-btn" data-mult="10" onclick="setScanMult(10)">×10</button>
+                    <span style="color:#cbd5e1;">|</span>
+                    <button type="button" class="btn-sm" id="scan-undo-btn" onclick="undoLastScan()" disabled title="撤銷剛剛刷入的那一筆數量">↩️ 撤銷上一筆</button>
+                    <label style="display:inline-flex; align-items:center; gap:4px; margin-left:auto; font-weight:600; color:#334155; cursor:pointer;">
+                        <input type="checkbox" id="scan-focus-lock" checked> 鎖定掃碼槍游標
+                    </label>
+                </div>
+
+                <!-- 查無條碼快速建檔提示列 -->
+                <div id="unknown-barcode-bar" class="unknown-bc-bar hidden">
+                    <span id="unknown-barcode-text">❌ 查無此條碼</span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-sm" style="background:#dc2626; color:white; border-color:#dc2626;" id="unknown-barcode-add-btn">➕ 用此條碼新增商品</button>
+                        <button type="button" class="btn-sm" onclick="document.getElementById('unknown-barcode-bar').classList.add('hidden')">關閉</button>
+                    </div>
+                </div>
             </div>
 
+            <!-- ⚡ 掃碼快刷即時明細區（刷完直接帶入完整資料，不跳轉畫面） -->
+            <div class="card live-scan-card" id="live-scan-card">
+                <div class="live-scan-header">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-size:15px; font-weight:800; color:var(--navy);">⚡ 本單已帶入明細（掃碼即時顯示）</span>
+                        <span class="badge badge-cat" id="live-scan-count-badge">0 項 / 0 本</span>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-sm" onclick="clearCart()">🗑️ 清空明細</button>
+                    </div>
+                </div>
+                <div id="live-scan-body"></div>
+            </div>
+
+            <!-- 手動翻頁選書區（可收合，方便專注掃碼） -->
+            <div class="manual-catalog-toggle-bar" onclick="toggleManualCatalog()">
+                <span>📚 手動分類選書區（無條碼或需瀏覽全部書單時點此展開）</span>
+                <span id="manual-catalog-toggle-icon">▲ 收合</span>
+            </div>
+            <div id="manual-catalog-section">
             <!-- 篩選頁籤（對齊主程式兩大分類＋類別／搜尋／學教用規格） -->
             <div class="tabs-wrapper" id="tabs-anchor">
                 <div class="pub-group-bar" id="pub-group-bar"></div>
@@ -698,6 +792,7 @@
             <div class="card">
                 <div id="book-list"></div>
             </div>
+            </div> <!-- end #manual-catalog-section -->
         </div>
 
         <!-- ==========================================
@@ -1279,6 +1374,11 @@
     let sourceOrder = null;
     let sourceRemainingMap = {}; // sku -> { orderedQty, convertedQty, remainingQty }
     let isSubmittingTrade = false;
+    let scanOrder = [];          // 最近刷入或修改的 SKU 排序（最新在最前）
+    let scanHistory = [];        // 撤銷用歷史紀錄 [{ sku, delta }]
+    let lastHighlightedSku = '';
+    let lastSuggestedPub = '';
+    let pendingAddToCartAfterCreate = false;
 
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -1376,14 +1476,18 @@
         return cat === filter;
     }
 
+    function isPurchasePricingMode() {
+        return currentView === 'purchase' || (currentView === 'return' && returnType === '廠退');
+    }
+
     function isFixedCostItem(book) {
-        // 進貨模式下，若商品無定價但有設定進貨單價（例如康軒練習簿 40 元、重點複習 50 元），視為固定進價品項
-        return (currentView === 'purchase' && (!Number(book.price) || Number(book.price) <= 0) && Number(book.purchasePrice) > 0);
+        // 進貨／廠退模式下，若商品無定價但有設定進貨單價，視為固定進價品項
+        return (isPurchasePricingMode() && (!Number(book.price) || Number(book.price) <= 0) && Number(book.purchasePrice) > 0);
     }
 
     function getActiveDiscount(book) {
         if (customDiscounts[book.sku] !== undefined) return Number(customDiscounts[book.sku]);
-        if (currentView === 'purchase') {
+        if (isPurchasePricingMode()) {
             if (isFixedCostItem(book)) return 100;
             if (book.purchaseDiscount !== undefined && book.purchaseDiscount !== '' && Number(book.purchaseDiscount) > 0) {
                 return Number(book.purchaseDiscount);
@@ -1397,7 +1501,7 @@
     function getUnitSalePrice(book) {
         const p = Number(book.price) || 0;
         const d = getActiveDiscount(book);
-        if (currentView === 'purchase') {
+        if (isPurchasePricingMode()) {
             if (isFixedCostItem(book)) {
                 return Number(book.purchasePrice) || 0;
             }
@@ -1407,6 +1511,12 @@
             }
         }
         return Math.round(p * d / 100);
+    }
+
+    function findBookByBarcode(code) {
+        const cleaned = String(code || '').trim().replace(/-/g, '');
+        if (!cleaned) return null;
+        return barcodeMap[cleaned] || (cleaned.length >= 7 ? barcodeMap[cleaned.slice(0, 7)] : null);
     }
 
     async function apiGet(params) {
@@ -1567,16 +1677,18 @@
         const submitBtn = document.getElementById('submit-order-btn');
 
         if (rtype === '客退') {
-            title.innerText = '↩️ 客戶退貨模式（建立客退單紀錄與退款明細）';
+            title.innerText = '↩️ 客戶退貨模式（套用銷售折數，建立客退單紀錄與退款明細）';
             label.innerText = '退貨學校 / 客戶名稱 *';
             input.placeholder = '請輸入退貨客戶或學校名稱';
             submitBtn.innerText = '送出客退單';
         } else {
-            title.innerText = '↩️ 廠商退貨模式（建立退回出版社明細單）';
+            title.innerText = '↩️ 廠商退貨模式（套用進貨折數成本，建立退回出版社明細單）';
             label.innerText = '退回出版社 / 廠商 *';
             input.placeholder = '例：康軒退書、良品季末退書';
             submitBtn.innerText = '送出廠退單';
         }
+        updatePubSuggestUI();
+        renderBookList();
     }
 
     function cancelSourceConversion() {
@@ -1800,7 +1912,7 @@
                     : (b.target === '學用' ? `<span class="badge badge-student">學用</span>` : '');
                 const catBadge = `<span class="badge badge-cat">${b.category}</span>`;
 
-                const isPurchase = (currentView === 'purchase');
+                const isPurchase = isPurchasePricingMode();
                 const fixedCost = isFixedCostItem(b);
                 const priceLabel = isPurchase ? '進價' : '折後';
                 const safeSku = escapeHtml(b.sku);
@@ -1887,7 +1999,13 @@
 
     function changeQty(sku, delta) {
         const next = Math.min(999, Math.max(0, (cart[sku] || 0) + delta));
-        if (next === 0) delete cart[sku]; else cart[sku] = next;
+        if (next === 0) {
+            delete cart[sku];
+            scanOrder = scanOrder.filter(k => k !== sku);
+        } else {
+            cart[sku] = next;
+            if (!scanOrder.includes(sku)) bumpScanOrder(sku);
+        }
         renderTabs();
         renderBookList();
     }
@@ -1898,13 +2016,24 @@
             num = 999;
         }
         num = Math.max(0, num);
-        if (num === 0) delete cart[sku]; else cart[sku] = num;
+        if (num === 0) {
+            delete cart[sku];
+            scanOrder = scanOrder.filter(k => k !== sku);
+        } else {
+            cart[sku] = num;
+            if (!scanOrder.includes(sku)) bumpScanOrder(sku);
+        }
         renderTabs();
         renderBookList();
     }
     function clearCart() {
         cart = {};
         customDiscounts = {};
+        scanOrder = [];
+        scanHistory = [];
+        lastHighlightedSku = '';
+        lastSuggestedPub = '';
+        updatePubSuggestUI();
         renderTabs();
         renderBookList();
         showToast('已清空本單選書數量');
@@ -1937,6 +2066,156 @@
         document.getElementById('total-skus').innerText = t.totalSkus;
         document.getElementById('total-orig').innerText = fmtMoney(t.origTotal);
         document.getElementById('total-final').innerText = fmtMoney(t.finalTotal);
+        renderLiveScanTable(t);
+        const undoBtn = document.getElementById('scan-undo-btn');
+        if (undoBtn) undoBtn.disabled = (scanHistory.length === 0);
+    }
+
+    function toggleManualCatalog() {
+        const sec = document.getElementById('manual-catalog-section');
+        const icon = document.getElementById('manual-catalog-toggle-icon');
+        if (!sec || !icon) return;
+        const isHidden = sec.classList.toggle('hidden');
+        icon.innerText = isHidden ? '▼ 展開選書' : '▲ 收合';
+    }
+
+    function setScanMult(n) {
+        const inp = document.getElementById('scan-qty-mult');
+        if (inp) inp.value = n;
+        syncMultButtons();
+        if (document.getElementById('scan-focus-lock')?.checked) {
+            document.getElementById('barcode-input')?.focus();
+        }
+    }
+
+    function syncMultButtons() {
+        const val = parseInt(document.getElementById('scan-qty-mult')?.value, 10) || 1;
+        document.querySelectorAll('.mult-btn').forEach(btn => {
+            btn.classList.toggle('active', Number(btn.dataset.mult) === val);
+        });
+    }
+
+    function updatePubSuggestUI() {
+        const el = document.getElementById('target-pub-suggest');
+        if (!el) return;
+        const curTarget = (document.getElementById('target-name')?.value || '').trim();
+        if (isPurchasePricingMode() && !curTarget && lastSuggestedPub) {
+            el.innerHTML = `<button type="button" class="pub-suggest-pill" onclick="applySuggestedPub('${escapeHtml(lastSuggestedPub)}')">✨ 帶入「${escapeHtml(lastSuggestedPub)}」</button>`;
+        } else {
+            el.innerHTML = '';
+        }
+    }
+
+    function applySuggestedPub(pub) {
+        document.getElementById('target-name').value = pub;
+        updatePubSuggestUI();
+        if (document.getElementById('scan-focus-lock')?.checked) {
+            document.getElementById('barcode-input')?.focus();
+        }
+    }
+
+    function bumpScanOrder(sku) {
+        scanOrder = [sku, ...scanOrder.filter(k => k !== sku)];
+        lastHighlightedSku = sku;
+    }
+
+    function undoLastScan() {
+        if (!scanHistory.length) return;
+        const last = scanHistory.pop();
+        const cur = cart[last.sku] || 0;
+        const next = Math.max(0, cur - last.delta);
+        if (next === 0) {
+            delete cart[last.sku];
+            scanOrder = scanOrder.filter(k => k !== last.sku);
+        } else {
+            cart[last.sku] = next;
+        }
+        const b = skuMap[last.sku];
+        showToast(`↩️ 已撤銷：${b ? b.name : last.sku}（-${last.delta}）`);
+        renderTabs();
+        renderBookList();
+        if (document.getElementById('scan-focus-lock')?.checked) {
+            document.getElementById('barcode-input')?.focus();
+        }
+    }
+
+    function renderLiveScanTable(t) {
+        const body = document.getElementById('live-scan-body');
+        const badge = document.getElementById('live-scan-count-badge');
+        if (!body || !badge) return;
+        badge.innerText = `${t.totalSkus} 項 / ${t.totalQty} 本`;
+
+        if (!t.itemList.length) {
+            body.innerHTML = `<div style="text-align:center; padding:18px 10px; color:#64748b; font-size:13px;">
+                🔫 請直接刷條碼（或點「📷 鏡頭掃碼」），刷入後將在此即時帶出 <strong>出版社、年級、科目、書名、庫存與金額</strong>
+            </div>`;
+            return;
+        }
+
+        // 依 scanOrder 排序（最新刷入在最上面）
+        const orderIdx = {};
+        scanOrder.forEach((sku, idx) => { orderIdx[sku] = idx; });
+        const sorted = [...t.itemList].sort((a, b) => {
+            const ia = orderIdx[a.sku] !== undefined ? orderIdx[a.sku] : 9999;
+            const ib = orderIdx[b.sku] !== undefined ? orderIdx[b.sku] : 9999;
+            return ia - ib;
+        });
+
+        const priceColTitle = isPurchasePricingMode() ? '進價' : '售價';
+        let html = `<div class="table-wrap" style="max-height:360px;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>出版社 / 年級科目</th>
+                        <th>書名與屬性</th>
+                        <th class="center">庫存</th>
+                        <th class="num">定價</th>
+                        <th class="center">折數%</th>
+                        <th class="num">${priceColTitle}</th>
+                        <th class="center">數量</th>
+                        <th class="num">小計</th>
+                        <th class="center">刪</th>
+                    </tr>
+                </thead><tbody>`;
+
+        sorted.forEach(b => {
+            const safeSku = escapeHtml(b.sku);
+            const isLatest = (b.sku === lastHighlightedSku);
+            const stockVal = Number(b.currentStock) || 0;
+            const stockColor = stockVal > 0 ? '#15803d' : (stockVal < 0 ? '#dc2626' : '#64748b');
+            const targetBadge = b.target === '教用'
+                ? `<span class="badge badge-teach">教用</span>`
+                : (b.target === '學用' ? `<span class="badge badge-student">學用</span>` : '');
+
+            html += `<tr class="${isLatest ? 'scan-row-latest' : ''}">
+                <td style="white-space:nowrap;">
+                    <strong>${escapeHtml(b.publisher)}</strong>
+                    ${isLatest ? '<span class="badge" style="background:#10b981; color:white; margin-left:3px;">最新</span>' : ''}<br>
+                    <small style="color:#475569;">${escapeHtml(b.grade)} ${escapeHtml(b.subject)}</small>
+                </td>
+                <td>
+                    <strong>${escapeHtml(b.name)}</strong><br>
+                    <span class="badge badge-cat">${escapeHtml(b.category)}</span> ${targetBadge}
+                    ${b.version ? `<small style="color:#64748b;">${escapeHtml(b.version)}</small>` : ''}
+                </td>
+                <td class="center" style="font-weight:700; color:${stockColor};">${stockVal}</td>
+                <td class="num">${b.price > 0 ? '$' + b.price : (isFixedCostItem(b) ? '固定' : '-')}</td>
+                <td class="center">
+                    ${isFixedCostItem(b) ? '<span style="color:#64748b;">固定</span>' : `<input type="number" min="1" max="100" value="${b.discount}" style="width:48px; text-align:center; padding:3px; border:1px solid #f59e0b; border-radius:4px; font-weight:700;" onchange="setItemDiscount('${safeSku}', this.value)">`}
+                </td>
+                <td class="num" style="color:#dc2626;">${b.unitPrice > 0 ? '$' + b.unitPrice : '-'}</td>
+                <td class="center" style="white-space:nowrap;">
+                    <button type="button" class="qty-btn" style="display:inline-flex; width:28px; height:28px; font-size:15px;" onclick="changeQty('${safeSku}', -1)">-</button>
+                    <input type="number" min="0" max="999" value="${b.qty}" style="width:44px; text-align:center; padding:3px; border:1px solid #cbd5e1; border-radius:5px; font-weight:800; margin:0 2px;" onchange="setQty('${safeSku}', this.value)">
+                    <button type="button" class="qty-btn" style="display:inline-flex; width:28px; height:28px; font-size:15px;" onclick="changeQty('${safeSku}', 1)">+</button>
+                </td>
+                <td class="num" style="font-weight:800; color:#1e3a5f;">${b.finalSub > 0 ? '$' + b.finalSub.toLocaleString() : '-'}</td>
+                <td class="center"><button type="button" class="btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="setQty('${safeSku}', 0)" title="移除此品項">✕</button></td>
+            </tr>`;
+        });
+
+        html += `</tbody></table></div>`;
+        body.innerHTML = html;
     }
 
     document.getElementById('barcode-input').addEventListener('keydown', function(e) {
@@ -1952,34 +2231,59 @@
         const code = String(raw || '').trim().replace(/-/g, '');
         if (!code) return null;
 
-        const book = barcodeMap[code] || (code.length >= 7 ? barcodeMap[code.slice(0, 7)] : null);
+        const unknownBar = document.getElementById('unknown-barcode-bar');
+        const book = findBookByBarcode(code);
         if (!book) {
             playBeep(false);
             showToast(`❌ 查無條碼：${code}`, true);
+            if (unknownBar) {
+                document.getElementById('unknown-barcode-text').innerHTML = `❌ 查無條碼：<strong>${escapeHtml(code)}</strong>（主檔尚未建立此條碼）`;
+                document.getElementById('unknown-barcode-add-btn').onclick = () => openAddBookModalWithBarcode(code);
+                unknownBar.classList.remove('hidden');
+            }
             if (!scannedCode) input.select();
             return { found: false, code };
         }
 
-        cart[book.sku] = Math.min(999, (cart[book.sku] || 0) + 1);
+        if (unknownBar) unknownBar.classList.add('hidden');
+        const mult = Math.min(999, Math.max(1, parseInt(document.getElementById('scan-qty-mult')?.value, 10) || 1));
+        const prevQty = cart[book.sku] || 0;
+        const nextQty = Math.min(999, prevQty + mult);
+        const actualDelta = nextQty - prevQty;
+        cart[book.sku] = nextQty;
+        if (actualDelta > 0) {
+            scanHistory.push({ sku: book.sku, delta: actualDelta });
+        }
+        bumpScanOrder(book.sku);
+        lastSuggestedPub = book.publisher || '';
+        updatePubSuggestUI();
+
         playBeep(true);
         if (navigator.vibrate) {
             try { navigator.vibrate(80); } catch(e) {}
         }
-        showToast(`✅ ${book.publisher} ${book.name}（數量：${cart[book.sku]}）`);
+        showToast(`✅ ${book.publisher} ${book.grade} ${book.name}（+${actualDelta}，共 ${nextQty} 本）`);
 
-        currentPubGroup = getPubGroup(book.publisher);
-        currentGrade = book.grade;
-        currentPublisher = book.publisher;
-        currentVersion = '全部';
-        currentCategory = '全部';
+        // 刷碼後不跳轉畫面，直接更新即時明細表與頁籤徽章
         renderTabs();
         renderBookList();
 
         if (!scannedCode) {
             input.value = '';
-            input.focus();
+            if (document.getElementById('scan-focus-lock')?.checked) {
+                input.focus();
+            }
         }
-        return { found: true, code, book, qty: cart[book.sku] };
+        return { found: true, code, book, qty: nextQty };
+    }
+
+    function openAddBookModalWithBarcode(code) {
+        closeCameraScanner();
+        pendingAddToCartAfterCreate = true;
+        document.getElementById('nb-name').value = '';
+        document.getElementById('nb-barcode').value = code || '';
+        document.getElementById('add-book-modal').classList.add('show');
+        document.getElementById('nb-publisher').focus();
     }
 
     // ==========================================
@@ -2041,8 +2345,8 @@
             return;
         }
 
-        // 智慧防誤判：若條碼已存在於商品主檔，立即採認；若查無條碼，需連續 3 次一致才顯示查無，避免雜訊誤報
-        const existsInCatalog = !!barcodeMap[cleaned];
+        // 智慧防誤判：若條碼已存在於商品主檔（含 7 碼相容），立即採認；若查無條碼，需連續 3 次一致才顯示查無
+        const existsInCatalog = !!findBookByBarcode(cleaned);
         if (!existsInCatalog) {
             if (cleaned === unknownCandidateCode) {
                 unknownCandidateCount++;
@@ -2061,22 +2365,46 @@
         lastScannedCode = cleaned;
         lastScannedAt = now;
 
-        const statusEl = document.getElementById('cam-last-result');
         const res = handleBarcodeScan(cleaned);
-        if (res && res.found) {
-            statusEl.style.background = '#dcfce7';
-            statusEl.style.color = '#166534';
-            statusEl.innerHTML = `✅ <strong>${escapeHtml(res.book.publisher)} ${escapeHtml(res.book.name)}</strong><br>已累計數量：<strong>${res.qty}</strong> 本（條碼：${escapeHtml(cleaned)}）`;
-        } else {
-            statusEl.style.background = '#fee2e2';
-            statusEl.style.color = '#b91c1c';
-            statusEl.innerHTML = `❌ 查無此條碼：<strong>${escapeHtml(cleaned)}</strong>`;
-        }
+        renderCamScanResult(res, cleaned);
 
         const isContinuous = document.getElementById('cam-continuous-mode').checked;
         if (!isContinuous) {
             setTimeout(() => closeCameraScanner(), 450);
         }
+    }
+
+    function renderCamScanResult(res, cleaned) {
+        const statusEl = document.getElementById('cam-last-result');
+        if (!statusEl) return;
+        if (res && res.found) {
+            const safeSku = escapeHtml(res.book.sku);
+            statusEl.style.background = '#dcfce7';
+            statusEl.style.color = '#166534';
+            statusEl.innerHTML = `
+                <div style="font-weight:800; font-size:14px;">✅ ${escapeHtml(res.book.publisher)}｜${escapeHtml(res.book.grade)} ${escapeHtml(res.book.subject)}</div>
+                <div style="margin:2px 0 6px 0;"><strong>${escapeHtml(res.book.name)}</strong>（庫存 ${res.book.currentStock || 0}）</div>
+                <div style="display:flex; justify-content:center; align-items:center; gap:8px;">
+                    <span>本單數量：</span>
+                    <button type="button" class="qty-btn" style="width:32px; height:32px; font-size:16px;" onclick="changeQty('${safeSku}', -1); refreshCamQty('${safeSku}', '${escapeHtml(cleaned)}');">-</button>
+                    <strong style="font-size:16px; min-width:28px;">${res.qty}</strong>
+                    <button type="button" class="qty-btn" style="width:32px; height:32px; font-size:16px;" onclick="changeQty('${safeSku}', 1); refreshCamQty('${safeSku}', '${escapeHtml(cleaned)}');">+</button>
+                </div>
+            `;
+        } else {
+            statusEl.style.background = '#fee2e2';
+            statusEl.style.color = '#b91c1c';
+            statusEl.innerHTML = `
+                <div style="margin-bottom:6px;">❌ 查無此條碼：<strong>${escapeHtml(cleaned)}</strong></div>
+                <button type="button" class="btn-sm" style="background:#dc2626; color:white; border-color:#dc2626;" onclick="openAddBookModalWithBarcode('${escapeHtml(cleaned)}')">➕ 用此條碼新增商品</button>
+            `;
+        }
+    }
+
+    function refreshCamQty(sku, cleaned) {
+        const b = skuMap[sku];
+        if (!b) return;
+        renderCamScanResult({ found: true, book: b, qty: cart[sku] || 0 }, cleaned);
     }
 
     function openCameraScanner() {
@@ -3103,7 +3431,20 @@
             await refreshAll(false);
             populateCatalogPubFilter();
             renderCatalogEditor();
-            showToast(`✅ 已成功新增商品「${name}」！`);
+            if (pendingAddToCartAfterCreate && ['sale', 'purchase', 'return'].includes(currentView)) {
+                pendingAddToCartAfterCreate = false;
+                const mult = Math.min(999, Math.max(1, parseInt(document.getElementById('scan-qty-mult')?.value, 10) || 1));
+                cart[sku] = (cart[sku] || 0) + mult;
+                scanHistory.push({ sku, delta: mult });
+                bumpScanOrder(sku);
+                document.getElementById('unknown-barcode-bar')?.classList.add('hidden');
+                renderTabs();
+                renderBookList();
+                showToast(`✅ 已新增「${name}」並直接帶入本單（+${mult} 本）！`);
+            } else {
+                pendingAddToCartAfterCreate = false;
+                showToast(`✅ 已成功新增商品「${name}」！`);
+            }
         } catch (err) {
             alert('新增商品失敗：' + err.message);
         } finally {
