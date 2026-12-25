@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1e3a5f">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="鍠嘉進銷後台">
@@ -392,6 +392,85 @@
             background: rgba(239, 68, 68, 0.85);
             box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
         }
+
+        /* 兩大分類、類別篩選、搜尋框、已選徽章與三裝置 RWD（對齊主程式規格） */
+        .pub-group-bar {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
+        }
+        .pub-group-btn {
+            padding: 9px 8px; border-radius: 9px; border: 1.5px solid var(--border);
+            background: #f8fafc; color: #334155; font-size: 13px; font-weight: 700;
+            cursor: pointer; transition: all 0.15s; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .pub-group-btn.active {
+            background: linear-gradient(135deg, var(--navy), #274c77);
+            color: white; border-color: var(--navy); box-shadow: 0 2px 6px rgba(30,58,95,0.22);
+        }
+        .tab-btn {
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .pub-tabs .tab-btn { flex: 1 1 0; justify-content: center; min-width: 64px; }
+        .cat-tabs .tab-btn { padding: 5px 11px; font-size: 12.5px; }
+        .cat-tabs .tab-btn.active { background: #334155; border-color: #334155; color: white; }
+        .tab-count-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 18px; height: 18px; padding: 0 5px; border-radius: 10px;
+            background: var(--danger); color: white; font-size: 11px; font-weight: 800; line-height: 1;
+        }
+        .tab-btn.active .tab-count-badge, .pub-group-btn.active .tab-count-badge {
+            background: #fef08a; color: #78350f;
+        }
+        .filter-tools-row {
+            display: flex; gap: 6px; align-items: center; margin-top: 6px; padding-top: 6px;
+            border-top: 1px dashed #e2e8f0; flex-wrap: wrap;
+        }
+        .search-wrap { position: relative; flex: 1; min-width: 150px; }
+        .search-input {
+            width: 100%; padding: 7px 30px 7px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 15px; background: #f8fafc;
+        }
+        .search-input:focus { outline: none; border-color: var(--blue); background: white; }
+        .search-clear {
+            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+            background: #cbd5e1; color: white; border: none; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 12px; cursor: pointer; display: none;
+            align-items: center; justify-content: center; padding: 0;
+        }
+        .search-clear.show { display: inline-flex; }
+        .target-seg {
+            display: inline-flex; background: #f1f5f9; border: 1px solid var(--border);
+            border-radius: 8px; padding: 2px; flex-shrink: 0;
+        }
+        .target-seg button {
+            border: none; background: transparent; padding: 5px 9px; border-radius: 6px;
+            font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer;
+        }
+        .target-seg button.active { background: var(--navy); color: white; }
+
+        .book-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .book-item {
+            border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+            padding: 10px 10px; margin-bottom: 0;
+        }
+        .book-item.selected-row { background: #eff6ff; border-color: #93c5fd; }
+
+        @media (min-width: 900px) {
+            .container { max-width: 1180px; }
+            .book-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        }
+        @media (max-width: 767px) {
+            .top-header { padding: 10px 12px; }
+            .brand-title { font-size: 15px; }
+            .brand-sub { display: none; }
+            .nav-bar { top: 56px; }
+            .tabs-wrapper { top: 99px; padding: 8px; }
+            .form-group input, .form-group select, .barcode-bar input, .search-input { font-size: 16px; }
+            .qty-btn { width: 40px; height: 40px; font-size: 20px; border-radius: 8px; touch-action: manipulation; }
+            .qty-input { width: 48px; height: 40px; font-size: 16px; border-radius: 8px; }
+            .bottom-bar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px; }
+            #app-ui { padding-bottom: calc(135px + env(safe-area-inset-bottom, 0px)); }
+        }
     </style>
 </head>
 <body>
@@ -595,11 +674,24 @@
                 </div>
             </div>
 
-            <!-- 篩選頁籤 -->
-            <div class="tabs-wrapper">
-                <div class="tab-row" id="grade-tabs"></div>
+            <!-- 篩選頁籤（對齊主程式兩大分類＋類別／搜尋／學教用規格） -->
+            <div class="tabs-wrapper" id="tabs-anchor">
+                <div class="pub-group-bar" id="pub-group-bar"></div>
                 <div class="tab-row pub-tabs" id="publisher-tabs"></div>
+                <div class="tab-row" id="grade-tabs"></div>
                 <div class="tab-row ver-tabs hidden" id="version-tabs"></div>
+                <div class="tab-row cat-tabs" id="category-tabs"></div>
+                <div class="filter-tools-row">
+                    <div class="search-wrap">
+                        <input type="text" id="book-search-input" class="search-input" placeholder="🔍 搜尋書名、科目或條碼..." oninput="onSearchInput()">
+                        <button type="button" id="search-clear-btn" class="search-clear" onclick="clearSearch()">×</button>
+                    </div>
+                    <div class="target-seg" id="target-seg">
+                        <button type="button" class="active" onclick="setTargetFilter('全部')">全部</button>
+                        <button type="button" onclick="setTargetFilter('學用')">學用</button>
+                        <button type="button" onclick="setTargetFilter('教用')">教用</button>
+                    </div>
+                </div>
             </div>
 
             <!-- 書籍列表 -->
@@ -1165,6 +1257,8 @@
     const GRADE_ORDER = ['一年級', '二年級', '三年級', '四年級', '五年級', '六年級'];
     const GRADE_SHORT = { '一年級':'一', '二年級':'二', '三年級':'三', '四年級':'四', '五年級':'五', '六年級':'六' };
     const SUBJECT_ORDER = ['國語', '數學', '生活', '自然', '社會', '英語', '其他'];
+    const MAJOR_PUBS = ['康軒', '南一', '翰林'];
+    const CAT_FILTERS = ['全部', '自修', '評量', '測驗卷', '講義', '簿本'];
 
     let catalog = [];
     let skuMap = {};
@@ -1175,9 +1269,13 @@
 
     let currentView = 'records';
     let returnType = '客退';
+    let currentPubGroup = 'major';
     let currentGrade = '一年級';
     let currentPublisher = '';
     let currentVersion = '全部';
+    let currentCategory = '全部';
+    let currentTarget = '全部';
+    let searchKeyword = '';
     let sourceOrder = null;
     let sourceRemainingMap = {}; // sku -> { orderedQty, convertedQty, remainingQty }
     let isSubmittingTrade = false;
@@ -1239,8 +1337,8 @@
     function fmtMoney(n) { return '$' + (Number(n) || 0).toLocaleString('zh-TW'); }
 
     function getFallbackDiscount(book) {
-        if (['良品', '明霖', '奇鼎'].includes(book.publisher)) return 50;
-        if (book.publisher === '康軒') {
+        if (['良品', '明霖', '奇鼎', '鼎甲'].includes(book.publisher)) return 50;
+        if (['康軒', '南一', '翰林'].includes(book.publisher)) {
             if (book.category === '自修') return 75;
             if (['評量', '測驗卷', '講義', '自修評量'].includes(book.category)) return 65;
             return 100;
@@ -1249,15 +1347,33 @@
     }
 
     function getFallbackPurchaseDiscount(book) {
-        if (book.publisher === '良品') return 35;
+        if (['良品', '鼎甲'].includes(book.publisher)) return 35;
         if (book.publisher === '明霖') return 40;
         if (book.publisher === '奇鼎') return 42;
         if (book.publisher === '康軒') {
-            if (book.category === '自修') return 68;
+            if (book.category === '自修') return 66;
             if (['評量', '測驗卷', '講義', '自修評量'].includes(book.category)) return 58;
             return 100;
         }
+        if (['南一', '翰林'].includes(book.publisher)) {
+            if (book.category === '自修') return 70;
+            if (['評量', '測驗卷'].includes(book.category)) return 60;
+            if (['講義', '自修評量'].includes(book.category)) return 58;
+            return 100;
+        }
         return 100;
+    }
+
+    function getPubGroup(pub) {
+        return MAJOR_PUBS.includes(pub) ? 'major' : 'other';
+    }
+
+    function matchesCategoryFilter(book, filter) {
+        if (filter === '全部') return true;
+        const cat = book.category || '';
+        if (filter === '簿本') return ['練習簿', '重點複習', '習寫簿', '作業簿', '隨堂演練', '課堂練習'].includes(cat);
+        if (filter === '評量') return ['評量', '資優評量', '自修評量'].includes(cat);
+        return cat === filter;
     }
 
     function isFixedCostItem(book) {
@@ -1350,7 +1466,11 @@
             });
 
             if (!currentPublisher || !pubs.includes(currentPublisher)) {
-                currentPublisher = pubs[0] || '';
+                const majorAvail = MAJOR_PUBS.filter(p => pubs.includes(p));
+                currentPubGroup = majorAvail.length ? 'major' : 'other';
+                currentPublisher = majorAvail[0] || pubs[0] || '';
+            } else {
+                currentPubGroup = getPubGroup(currentPublisher);
             }
 
             ordersCache = ordData;
@@ -1531,9 +1651,11 @@
 
             const firstBook = skuMap[details[0].sku];
             if (firstBook) {
+                currentPubGroup = getPubGroup(firstBook.publisher);
                 currentGrade = firstBook.grade;
                 currentPublisher = firstBook.publisher;
                 currentVersion = '全部';
+                currentCategory = '全部';
                 renderTabs();
                 renderBookList();
             }
@@ -1546,44 +1668,113 @@
         }
     }
 
+    function getCartCounts() {
+        const byGroup = { major: 0, other: 0 };
+        const byPub = {};
+        const byGrade = {};
+        for (const sku in cart) {
+            const qty = cart[sku];
+            if (qty <= 0) continue;
+            const b = skuMap[sku];
+            if (!b) continue;
+            const grp = getPubGroup(b.publisher);
+            byGroup[grp] += qty;
+            byPub[b.publisher] = (byPub[b.publisher] || 0) + qty;
+            if (b.publisher === currentPublisher) {
+                byGrade[b.grade] = (byGrade[b.grade] || 0) + qty;
+            }
+        }
+        return { byGroup, byPub, byGrade };
+    }
+
     function renderTabs() {
-        const gTabs = document.getElementById('grade-tabs');
-        const pTabs = document.getElementById('publisher-tabs');
-        const vTabs = document.getElementById('version-tabs');
-        const pubs = [...new Set(catalog.map(b => b.publisher).filter(Boolean))];
+        const counts = getCartCounts();
+        const allPubs = [...new Set(catalog.map(b => b.publisher).filter(Boolean))];
+        const majorPubs = MAJOR_PUBS.filter(p => allPubs.includes(p));
+        const otherPubs = allPubs.filter(p => !MAJOR_PUBS.includes(p));
 
-        gTabs.innerHTML = GRADE_ORDER.map(g =>
-            `<button class="tab-btn ${g === currentGrade ? 'active' : ''}" onclick="setGrade('${g}')">${g}</button>`
-        ).join('');
+        document.getElementById('pub-group-bar').innerHTML = `
+            <button class="pub-group-btn ${currentPubGroup === 'major' ? 'active' : ''}" onclick="setPubGroup('major')">
+                🏫 原廠教材 ${counts.byGroup.major > 0 ? `<span class="tab-count-badge">${counts.byGroup.major}</span>` : ''}
+            </button>
+            <button class="pub-group-btn ${currentPubGroup === 'other' ? 'active' : ''}" onclick="setPubGroup('other')">
+                📚 綜合副牌 ${counts.byGroup.other > 0 ? `<span class="tab-count-badge">${counts.byGroup.other}</span>` : ''}
+            </button>
+        `;
 
-        pTabs.innerHTML = pubs.map(p =>
-            `<button class="tab-btn ${p === currentPublisher ? 'active' : ''}" onclick="setPublisher('${p}')">${p}</button>`
-        ).join('');
+        const activePubList = currentPubGroup === 'major' ? majorPubs : otherPubs;
+        if (activePubList.length && !activePubList.includes(currentPublisher)) {
+            currentPublisher = activePubList[0];
+        }
+        document.getElementById('publisher-tabs').innerHTML = activePubList.map(p => {
+            const c = counts.byPub[p] || 0;
+            return `<button class="tab-btn ${p === currentPublisher ? 'active' : ''}" onclick="setPublisher('${escapeHtml(p)}')">
+                ${escapeHtml(p)} ${c > 0 ? `<span class="tab-count-badge">${c}</span>` : ''}
+            </button>`;
+        }).join('');
+
+        document.getElementById('grade-tabs').innerHTML = GRADE_ORDER.map(g => {
+            const c = counts.byGrade[g] || 0;
+            return `<button class="tab-btn ${g === currentGrade ? 'active' : ''}" onclick="setGrade('${escapeHtml(g)}')">
+                ${escapeHtml(g)} ${c > 0 ? `<span class="tab-count-badge">${c}</span>` : ''}
+            </button>`;
+        }).join('');
 
         const versions = [...new Set(
             catalog.filter(b => b.publisher === currentPublisher && b.grade === currentGrade)
                    .map(b => b.version).filter(Boolean)
         )];
+        const vTabs = document.getElementById('version-tabs');
         if (versions.length > 1) {
             vTabs.classList.remove('hidden');
             if (currentVersion !== '全部' && !versions.includes(currentVersion)) currentVersion = '全部';
             vTabs.innerHTML = ['全部', ...versions].map(v =>
-                `<button class="tab-btn ${v === currentVersion ? 'active' : ''}" onclick="setVersion('${v}')">${v}</button>`
+                `<button class="tab-btn ${v === currentVersion ? 'active' : ''}" onclick="setVersion('${escapeHtml(v)}')">${escapeHtml(v)}</button>`
             ).join('');
         } else {
             vTabs.classList.add('hidden');
             currentVersion = '全部';
         }
+
+        document.getElementById('category-tabs').innerHTML = CAT_FILTERS.map(c =>
+            `<button class="tab-btn ${c === currentCategory ? 'active' : ''}" onclick="setCategory('${escapeHtml(c)}')">${escapeHtml(c)}</button>`
+        ).join('');
     }
 
+    function setPubGroup(grp) { currentPubGroup = grp; currentVersion = '全部'; currentCategory = '全部'; renderTabs(); renderBookList(); }
     function setGrade(g) { currentGrade = g; renderTabs(); renderBookList(); }
     function setPublisher(p) { currentPublisher = p; currentVersion = '全部'; renderTabs(); renderBookList(); }
     function setVersion(v) { currentVersion = v; renderTabs(); renderBookList(); }
+    function setCategory(c) { currentCategory = c; renderTabs(); renderBookList(); }
+    function setTargetFilter(t) {
+        currentTarget = t;
+        document.querySelectorAll('#target-seg button').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText === t);
+        });
+        renderBookList();
+    }
+    function onSearchInput() {
+        const val = document.getElementById('book-search-input').value.trim();
+        searchKeyword = val.toLowerCase();
+        document.getElementById('search-clear-btn').classList.toggle('show', val.length > 0);
+        renderBookList();
+    }
+    function clearSearch() {
+        document.getElementById('book-search-input').value = '';
+        searchKeyword = '';
+        document.getElementById('search-clear-btn').classList.remove('show');
+        renderBookList();
+    }
 
     function renderBookList() {
         const container = document.getElementById('book-list');
         let list = catalog.filter(b => b.grade === currentGrade && b.publisher === currentPublisher);
         if (currentVersion !== '全部') list = list.filter(b => b.version === currentVersion);
+        if (currentCategory !== '全部') list = list.filter(b => matchesCategoryFilter(b, currentCategory));
+        if (currentTarget !== '全部') list = list.filter(b => (b.target || '學用') === currentTarget);
+        if (searchKeyword) {
+            list = list.filter(b => `${b.name} ${b.subject} ${b.category} ${b.version} ${b.barcode || ''} ${b.pubCode || ''}`.toLowerCase().includes(searchKeyword));
+        }
 
         if (!list.length) {
             container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">此分類目前沒有商品資料</div>';
@@ -1597,7 +1788,7 @@
 
         let html = '';
         subjects.forEach(subj => {
-            html += `<div class="subject-group"><div class="subject-title">${subj}</div>`;
+            html += `<div class="subject-group"><div class="subject-title">${subj}</div><div class="book-grid">`;
             list.filter(b => b.subject === subj).forEach(b => {
                 const qty = cart[b.sku] || 0;
                 const disc = getActiveDiscount(b);
@@ -1659,7 +1850,7 @@
                     </div>
                 </div>`;
             });
-            html += `</div>`;
+            html += `</div></div>`;
         });
         container.innerHTML = html;
         updateCartSummary();
@@ -1697,6 +1888,7 @@
     function changeQty(sku, delta) {
         const next = Math.min(999, Math.max(0, (cart[sku] || 0) + delta));
         if (next === 0) delete cart[sku]; else cart[sku] = next;
+        renderTabs();
         renderBookList();
     }
     function setQty(sku, val) {
@@ -1707,11 +1899,13 @@
         }
         num = Math.max(0, num);
         if (num === 0) delete cart[sku]; else cart[sku] = num;
+        renderTabs();
         renderBookList();
     }
     function clearCart() {
         cart = {};
         customDiscounts = {};
+        renderTabs();
         renderBookList();
         showToast('已清空本單選書數量');
     }
@@ -1758,7 +1952,7 @@
         const code = String(raw || '').trim().replace(/-/g, '');
         if (!code) return null;
 
-        const book = barcodeMap[code];
+        const book = barcodeMap[code] || (code.length >= 7 ? barcodeMap[code.slice(0, 7)] : null);
         if (!book) {
             playBeep(false);
             showToast(`❌ 查無條碼：${code}`, true);
@@ -1773,9 +1967,11 @@
         }
         showToast(`✅ ${book.publisher} ${book.name}（數量：${cart[book.sku]}）`);
 
+        currentPubGroup = getPubGroup(book.publisher);
         currentGrade = book.grade;
         currentPublisher = book.publisher;
         currentVersion = '全部';
+        currentCategory = '全部';
         renderTabs();
         renderBookList();
 

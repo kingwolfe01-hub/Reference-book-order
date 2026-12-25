@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1e3a5f">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="有誠意書坊訂購">
@@ -22,6 +22,7 @@
             --navy-deep: #142842;
             --blue: #2b6cb0;
             --gold: #d97706;
+            --teal: #0d9488;
             --secondary: #edf2f7;
             --text: #1f2937;
             --muted: #64748b;
@@ -29,7 +30,7 @@
             --accent: #dc2626;
             --success: #15803d;
         }
-        * { box-sizing: border-box; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
             margin: 0; padding: 0; color: var(--text);
@@ -44,37 +45,37 @@
             background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 65%, #274c77 100%);
             color: white;
             border-bottom: 4px solid var(--gold);
-            padding: 16px 16px 12px 16px;
+            padding: 12px 14px 10px 14px;
             box-shadow: 0 3px 12px rgba(20, 40, 66, 0.18);
         }
-        .brand-hero-inner { max-width: 820px; margin: 0 auto; }
+        .brand-hero-inner { max-width: 1240px; margin: 0 auto; }
         .brand-top-row {
-            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
         }
-        .brand-logo-wrap { display: flex; align-items: center; gap: 12px; }
+        .brand-logo-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
         .brand-emblem {
-            width: 46px; height: 46px; border-radius: 10px;
+            width: 40px; height: 40px; border-radius: 10px;
             background: linear-gradient(135deg, #f59e0b, #d97706);
-            color: white; font-size: 24px; font-weight: 900;
+            color: white; font-size: 21px; font-weight: 900;
             display: flex; align-items: center; justify-content: center;
             box-shadow: 0 2px 8px rgba(0,0,0,0.25); flex-shrink: 0;
         }
         .brand-name {
-            font-size: 20px; font-weight: 800; letter-spacing: 1px; margin: 0;
+            font-size: 17px; font-weight: 800; letter-spacing: 0.5px; margin: 0;
             display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
         }
         .brand-sub-pill {
             background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
-            padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; color: #fde68a;
+            padding: 2px 8px; border-radius: 12px; font-size: 11.5px; font-weight: 600; color: #fde68a;
         }
-        .brand-tagline { margin: 3px 0 0 0; font-size: 13px; color: #cbd5e1; }
-        .brand-right-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+        .brand-tagline { margin: 2px 0 0 0; font-size: 12px; color: #cbd5e1; }
+        .brand-right-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
         .install-app-btn {
             background: linear-gradient(135deg, #f59e0b, #d97706);
-            color: white; border: none; padding: 7px 13px; border-radius: 20px;
-            font-size: 12.5px; font-weight: 700; cursor: pointer;
-            display: inline-flex; align-items: center; gap: 5px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+            color: white; border: none; padding: 7px 12px; border-radius: 20px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.22); white-space: nowrap;
         }
         .install-app-btn:hover { filter: brightness(1.06); }
         .brand-contact-text { font-size: 12px; color: #e2e8f0; text-align: right; }
@@ -85,127 +86,261 @@
             border-bottom: 1px solid var(--border);
             box-shadow: 0 2px 6px rgba(0,0,0,0.04);
         }
-        .mode-switch-inner {
-            max-width: 820px; margin: 0 auto; display: flex;
-        }
+        .mode-switch-inner { max-width: 1240px; margin: 0 auto; display: flex; }
         .mode-tab {
-            flex: 1; padding: 13px 10px; text-align: center; cursor: pointer;
-            font-size: 14.5px; font-weight: 700; color: var(--muted);
+            flex: 1; padding: 12px 10px; text-align: center; cursor: pointer;
+            font-size: 14px; font-weight: 700; color: var(--muted);
             background: none; border: none; border-bottom: 3px solid transparent;
             transition: all 0.2s;
         }
         .mode-tab:hover { color: var(--navy); background: #f8fafc; }
         .mode-tab.active { color: var(--navy); border-bottom-color: var(--gold); background: #fffbeb; }
 
-        #app-ui { padding-bottom: 105px; }
-        .container { max-width: 820px; margin: 16px auto; padding: 0 12px; }
+        #app-ui { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+        .container { max-width: 1240px; margin: 12px auto; padding: 0 10px; }
+
         .card {
             background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(4px);
-            border-radius: 12px; padding: 16px; margin-bottom: 14px;
+            border-radius: 12px; padding: 14px; margin-bottom: 12px;
             box-shadow: 0 2px 10px rgba(30, 58, 95, 0.06); border: 1px solid #e2e8f0;
         }
 
-        /* 可收合使用說明卡片 */
+        /* 可收合使用說明卡片（預設收合） */
         .guide-card {
             background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
             border: 1px solid #bfdbfe; border-left: 5px solid var(--blue);
-            border-radius: 10px; padding: 12px 15px; margin-bottom: 14px;
+            border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
         }
         .guide-header {
             display: flex; justify-content: space-between; align-items: center;
-            cursor: pointer; font-weight: 700; font-size: 14px; color: var(--navy);
+            cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--navy); user-select: none;
         }
         .guide-body {
             margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;
-            font-size: 13px; color: #334155; line-height: 1.75;
+            font-size: 13px; color: #334155; line-height: 1.7;
         }
         .guide-body ol { margin: 0; padding-left: 20px; }
         .guide-body li { margin-bottom: 4px; }
 
+        /* 雙欄工作區（手機/平板單欄；筆電 >= 1100px 左右雙欄） */
+        .order-workspace { display: block; }
+        .workspace-left { min-width: 0; }
+        .workspace-right { min-width: 0; }
+
+        /* 客戶資料卡片（手機可收合） */
+        .cust-header {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            cursor: pointer; user-select: none;
+        }
         .section-heading {
-            font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 12px 0;
+            font-size: 15px; font-weight: 700; color: var(--navy); margin: 0;
             display: flex; align-items: center; gap: 6px;
         }
+        .cust-status-pill {
+            font-size: 11.5px; padding: 2px 8px; border-radius: 12px; font-weight: 700;
+            background: #fef3c7; color: #b45309;
+        }
+        .cust-status-pill.ready { background: #dcfce7; color: #15803d; }
+        .cust-body { margin-top: 12px; }
 
-        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+        .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
         .form-group label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 13px; color: #334155; }
         .form-group label .req { color: var(--accent); }
         .form-group input {
             width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-            font-size: 14px; background: #fff;
+            font-size: 16px; background: #fff; color: var(--text); /* 16px 防止 iOS 自動放大 */
         }
         .form-group input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(43,108,176,0.14); }
+        .cust-actions-row {
+            display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted);
+        }
+        .link-btn {
+            background: none; border: none; color: var(--blue); font-size: 12px; font-weight: 600;
+            cursor: pointer; padding: 2px 4px; text-decoration: underline;
+        }
 
-        /* 優惠折數公告條（僅顯示有專案折數項目，無 100% 字樣） */
+        /* 優惠折數公告條 */
         .promo-strip {
             background: linear-gradient(90deg, #fffbeb, #fef3c7);
             border: 1px solid #fcd34d; border-left: 4px solid var(--gold);
-            padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #78350f;
-            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
+            padding: 8px 12px; border-radius: 8px; font-size: 12.5px; color: #78350f;
+            display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 10px;
+            line-height: 1.5;
         }
 
-        /* 頁籤 */
+        /* 黏性篩選頁籤區 */
         .tabs-wrapper {
             position: sticky; top: 0; background: rgba(255, 255, 255, 0.98); z-index: 30;
-            padding: 10px 12px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.07);
+            padding: 10px; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,0.08);
             margin-bottom: 12px; border: 1px solid #e2e8f0;
         }
-        .tab-row { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; margin-bottom: 6px; }
+        /* 兩大分類切換 */
+        .pub-group-bar {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
+        }
+        .pub-group-btn {
+            padding: 9px 8px; border-radius: 9px; border: 1.5px solid var(--border);
+            background: #f8fafc; color: #334155; font-size: 13px; font-weight: 700;
+            cursor: pointer; transition: all 0.15s; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .pub-group-btn.active {
+            background: linear-gradient(135deg, var(--navy), #274c77);
+            color: white; border-color: var(--navy); box-shadow: 0 2px 6px rgba(30,58,95,0.22);
+        }
+
+        .tab-row {
+            display: flex; overflow-x: auto; gap: 6px; padding: 2px 0 4px 0; margin-bottom: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
         .tab-row:last-child { margin-bottom: 0; padding-bottom: 0; }
         .tab-row::-webkit-scrollbar { display: none; }
+
         .tab-btn {
-            flex: 0 0 auto; padding: 7px 14px; border: 1px solid var(--border); background: white;
+            flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--border); background: white;
             cursor: pointer; border-radius: 20px; font-size: 13px; font-weight: 600; color: #475569;
-            transition: all 0.15s;
+            transition: all 0.15s; display: inline-flex; align-items: center; gap: 4px;
         }
         .tab-btn.active { background: var(--navy); color: white; border-color: var(--navy); }
+        .pub-tabs .tab-btn { flex: 1 1 0; justify-content: center; min-width: 64px; }
         .pub-tabs .tab-btn.active { background: var(--gold); border-color: var(--gold); color: white; }
-        .ver-tabs .tab-btn.active { background: #0d9488; border-color: #0d9488; color: white; }
+        .ver-tabs .tab-btn.active { background: var(--teal); border-color: var(--teal); color: white; }
+        .cat-tabs .tab-btn { padding: 5px 11px; font-size: 12.5px; }
+        .cat-tabs .tab-btn.active { background: #334155; border-color: #334155; color: white; }
 
-        /* 書目列表 */
-        .subject-group { margin-bottom: 18px; }
-        .subject-title {
-            font-size: 15px; font-weight: 700; color: var(--navy); background: #eef2f7;
-            padding: 6px 12px; border-left: 4px solid var(--navy); margin-bottom: 8px; border-radius: 4px;
+        .tab-count-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 18px; height: 18px; padding: 0 5px; border-radius: 10px;
+            background: var(--accent); color: white; font-size: 11px; font-weight: 800; line-height: 1;
         }
+        .tab-btn.active .tab-count-badge, .pub-group-btn.active .tab-count-badge {
+            background: #fef08a; color: #78350f;
+        }
+
+        /* 搜尋與學用/教用工具列 */
+        .filter-tools-row {
+            display: flex; gap: 6px; align-items: center; margin-top: 6px; padding-top: 6px;
+            border-top: 1px dashed #e2e8f0; flex-wrap: wrap;
+        }
+        .search-wrap { position: relative; flex: 1; min-width: 150px; }
+        .search-input {
+            width: 100%; padding: 7px 30px 7px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 16px; background: #f8fafc;
+        }
+        .search-input:focus { outline: none; border-color: var(--blue); background: white; }
+        .search-clear {
+            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+            background: #cbd5e1; color: white; border: none; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 12px; cursor: pointer; display: none;
+            align-items: center; justify-content: center; padding: 0;
+        }
+        .search-clear.show { display: inline-flex; }
+
+        .target-seg {
+            display: inline-flex; background: #f1f5f9; border: 1px solid var(--border);
+            border-radius: 8px; padding: 2px; flex-shrink: 0;
+        }
+        .target-seg button {
+            border: none; background: transparent; padding: 5px 9px; border-radius: 6px;
+            font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer;
+        }
+        .target-seg button.active { background: var(--navy); color: white; }
+
+        /* 書目列表與卡片 */
+        .subject-group { margin-bottom: 16px; }
+        .subject-group:last-child { margin-bottom: 0; }
+        .subject-title {
+            font-size: 14.5px; font-weight: 800; color: var(--navy); background: #eef2f7;
+            padding: 6px 12px; border-left: 4px solid var(--navy); margin-bottom: 8px; border-radius: 4px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .book-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
         .book-item {
             display: flex; justify-content: space-between; align-items: center; gap: 10px;
-            padding: 11px 8px; border-bottom: 1px solid #f1f5f9;
+            padding: 11px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+            transition: border-color 0.15s, background-color 0.15s;
         }
-        .book-item:last-child { border-bottom: none; }
-        .book-item.selected-row { background: #eff6ff; border-radius: 8px; }
+        .book-item.selected-row { background: #eff6ff; border-color: #93c5fd; }
         .book-info { flex: 1; min-width: 0; }
-        .book-name { font-size: 15px; font-weight: 700; color: #0f172a; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-        .book-meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+        .book-name {
+            font-size: 14.5px; font-weight: 700; color: #0f172a; line-height: 1.35;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+        }
+        .book-meta {
+            font-size: 12.5px; color: var(--muted); margin-top: 5px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        }
+        .badge { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
         .badge-teach { background: #fee2e2; color: #b91c1c; }
         .badge-student { background: #dcfce7; color: #15803d; }
         .badge-cat { background: #e2e8f0; color: #334155; }
         .badge-disc { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
 
         .price-orig { text-decoration: line-through; color: #94a3b8; font-size: 12px; }
-        .price-sale { color: var(--accent); font-weight: 800; font-size: 14.5px; }
-        .price-plain { color: #0f172a; font-weight: 800; font-size: 14.5px; }
-        .subtotal-chip { background: #dbeafe; color: #1e40af; padding: 1px 7px; border-radius: 10px; font-weight: 700; font-size: 12px; }
+        .price-sale { color: var(--accent); font-weight: 800; font-size: 15px; }
+        .price-plain { color: #0f172a; font-weight: 800; font-size: 15px; }
+        .subtotal-chip {
+            background: #dbeafe; color: #1e40af; padding: 2px 7px; border-radius: 10px;
+            font-weight: 700; font-size: 12px;
+        }
 
-        .qty-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        /* 拇指友善數量按鈕（手機預設 40x40px） */
+        .qty-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
         .qty-btn {
-            width: 32px; height: 32px; border: 1px solid var(--border); background: #f8fafc;
-            cursor: pointer; border-radius: 6px; font-size: 18px; font-weight: bold; color: #334155;
-            display: flex; align-items: center; justify-content: center;
+            width: 40px; height: 40px; border: 1px solid var(--border); background: #f8fafc;
+            cursor: pointer; border-radius: 8px; font-size: 20px; font-weight: 700; color: #334155;
+            display: flex; align-items: center; justify-content: center; touch-action: manipulation;
         }
-        .qty-btn:active { background: #e2e8f0; }
+        .qty-btn:active { background: #cbd5e1; }
         .qty-input {
-            width: 44px; text-align: center; border: 1px solid var(--border);
-            padding: 6px 2px; border-radius: 6px; font-size: 15px; font-weight: bold;
+            width: 46px; height: 40px; text-align: center; border: 1px solid var(--border);
+            padding: 4px 2px; border-radius: 8px; font-size: 16px; font-weight: 800; background: white;
         }
+
+        /* PC 側邊購物車卡片（手機/平板隱藏） */
+        .pc-sidebar-cart { display: none; }
+
+        /* 底部結帳條（手機單列緊湊、平板完整 3 按鈕、PC 隱藏） */
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.98);
+            border-top: 2px solid #cbd5e1;
+            padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            box-shadow: 0 -3px 14px rgba(0,0,0,0.09); z-index: 100;
+        }
+        .total-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        .total-main { font-size: 13px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+        .total-main .qty-hl { color: var(--blue); font-size: 16px; }
+        .total-main .amt-hl { color: var(--accent); font-size: 18px; font-weight: 800; }
+        .total-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .btn-group { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+        .btn-outline {
+            padding: 9px 11px; background: white; border: 1px solid var(--navy);
+            color: var(--navy); border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
+        }
+        .btn-outline:hover { background: #f1f5f9; }
+        .btn-print {
+            padding: 9px 11px; background: #fffbeb; border: 1px solid var(--gold);
+            color: #92400e; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
+        }
+        .btn-print:hover { background: #fef3c7; }
+        .submit-btn {
+            padding: 10px 15px; background: linear-gradient(135deg, var(--navy), var(--blue));
+            color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
+            cursor: pointer; box-shadow: 0 2px 6px rgba(30,58,95,0.3); white-space: nowrap;
+        }
+        .submit-btn:hover { opacity: 0.94; }
+        .btn-copy-line {
+            padding: 9px 14px; background: #06c755; color: white; border: none;
+            border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+        .btn-copy-line:hover { filter: brightness(0.95); }
+
+        /* 手機版隱藏底部列印鈕（移至清單視窗內）與頂部地址列 */
+        .phone-hide { display: none; }
 
         /* Email 查詢訂單卡片 */
-        .query-bar { display: flex; gap: 8px; flex-wrap: wrap; }
-        .query-bar input {
-            flex: 1; min-width: 220px; padding: 10px 12px; border: 2px solid var(--navy);
-            border-radius: 8px; font-size: 15px;
-        }
         .order-history-card {
             border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin-bottom: 12px;
             background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
@@ -217,76 +352,57 @@
         .oh-id { font-family: Consolas, monospace; font-weight: 800; font-size: 15px; color: var(--navy); }
         .oh-meta { font-size: 13px; color: #334155; line-height: 1.7; }
         .oh-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-        .oh-detail-box {
-            margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; overflow-x: auto;
+        .oh-detail-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
+
+        /* 手機卡片式明細（購物車 & 歷史訂單） */
+        .mobile-detail-cards { display: flex; flex-direction: column; gap: 8px; }
+        .m-card {
+            border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc;
         }
+        .m-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .m-card-title { font-weight: 700; font-size: 14px; color: #0f172a; }
+        .m-card-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .m-card-bottom {
+            display: flex; justify-content: space-between; align-items: center; margin-top: 8px;
+            padding-top: 6px; border-top: 1px dashed #cbd5e1; font-size: 13px;
+        }
+        .desktop-table-wrap { display: none; overflow-x: auto; }
 
         /* 企業頁尾 */
         .brand-footer {
-            text-align: center; padding: 18px 12px; color: #475569; font-size: 12.5px; line-height: 1.7;
-            border-top: 1px solid #cbd5e1; margin-top: 20px; background: rgba(255,255,255,0.75); border-radius: 10px;
+            text-align: center; padding: 16px 12px; color: #475569; font-size: 12.5px; line-height: 1.7;
+            border-top: 1px solid #cbd5e1; margin-top: 18px; background: rgba(255,255,255,0.75); border-radius: 10px;
         }
-
-        /* 底部操作列 */
-        .bottom-bar {
-            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.98);
-            border-top: 2px solid #cbd5e1; padding: 10px 16px;
-            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-            box-shadow: 0 -3px 14px rgba(0,0,0,0.08); z-index: 100;
-        }
-        .total-box { display: flex; flex-direction: column; gap: 2px; }
-        .total-main { font-size: 14px; font-weight: 700; color: var(--navy); }
-        .total-main .qty-hl { color: var(--blue); font-size: 18px; }
-        .total-main .amt-hl { color: var(--accent); font-size: 20px; font-weight: 800; }
-        .total-sub { font-size: 12px; color: var(--muted); }
-
-        .btn-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .btn-outline {
-            padding: 9px 12px; background: white; border: 1px solid var(--navy);
-            color: var(--navy); border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;
-        }
-        .btn-outline:hover { background: #f1f5f9; }
-        .btn-print {
-            padding: 9px 12px; background: #fffbeb; border: 1px solid var(--gold);
-            color: #92400e; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px;
-        }
-        .btn-print:hover { background: #fef3c7; }
-        .submit-btn {
-            padding: 11px 20px; background: linear-gradient(135deg, var(--navy), var(--blue));
-            color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;
-            cursor: pointer; box-shadow: 0 2px 6px rgba(30,58,95,0.3);
-        }
-        .submit-btn:hover { opacity: 0.94; }
 
         /* Modal */
         .modal-overlay {
             display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
-            z-index: 500; justify-content: center; align-items: center; padding: 16px;
+            z-index: 500; justify-content: center; align-items: center; padding: 12px;
         }
         .modal-overlay.show { display: flex; }
         .modal-box {
-            background: white; border-radius: 12px; width: 100%; max-width: 640px;
+            background: white; border-radius: 12px; width: 100%; max-width: 680px;
             max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
             box-shadow: 0 12px 32px rgba(0,0,0,0.25);
         }
         .modal-header {
-            padding: 14px 18px; background: var(--navy); color: white;
+            padding: 13px 16px; background: var(--navy); color: white;
             display: flex; justify-content: space-between; align-items: center; font-weight: 700;
         }
-        .modal-close { background: none; border: none; color: white; font-size: 22px; cursor: pointer; }
-        .modal-body { padding: 16px; overflow-y: auto; flex: 1; }
-        .modal-footer { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+        .modal-close { background: none; border: none; color: white; font-size: 24px; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 14px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 10px 14px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
         table.cart-table { width: 100%; border-collapse: collapse; font-size: 13px; }
         table.cart-table th, table.cart-table td { padding: 8px 6px; border-bottom: 1px solid #edf2f7; text-align: left; }
         table.cart-table th { background: #f8fafc; color: #475569; font-weight: 700; }
         .num { text-align: right !important; font-family: Consolas, monospace; }
 
-        .success-box { text-align: center; padding: 10px 6px; }
+        .success-box { text-align: center; padding: 8px 4px; }
         .order-id-pill {
             display: inline-block; background: #eff6ff; color: var(--navy);
-            font-family: Consolas, monospace; font-size: 18px; font-weight: 800;
-            padding: 8px 16px; border-radius: 8px; border: 1px solid #93c5fd; margin: 8px 0;
+            font-family: Consolas, monospace; font-size: 17px; font-weight: 800;
+            padding: 8px 14px; border-radius: 8px; border: 1px solid #93c5fd; margin: 8px 0;
         }
 
         #loading-overlay {
@@ -301,6 +417,69 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         .hidden { display: none !important; }
         #print-area { display: none; background: white; }
+
+        /* ==========================================
+           📱 平板版 RWD (768px ～ 1099px)
+           ========================================== */
+        @media (min-width: 768px) {
+            .brand-hero { padding: 16px 18px 12px 18px; }
+            .brand-emblem { width: 46px; height: 46px; font-size: 24px; }
+            .brand-name { font-size: 20px; }
+            .phone-hide { display: inline-flex; }
+            .brand-contact-text.phone-hide { display: block; }
+            .container { padding: 0 16px; }
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .book-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .qty-btn { width: 34px; height: 34px; font-size: 18px; }
+            .qty-input { width: 44px; height: 34px; font-size: 15px; }
+            .mobile-detail-cards { display: none; }
+            .desktop-table-wrap { display: block; }
+            .bottom-bar { padding: 10px 20px; }
+            .total-main { font-size: 14.5px; }
+            .total-main .amt-hl { font-size: 20px; }
+        }
+
+        /* ==========================================
+           💻 筆電 / 桌機版 RWD (>= 1100px) 左右雙欄工作區
+           ========================================== */
+        @media (min-width: 1100px) {
+            #app-ui { padding-bottom: 32px; }
+            .order-workspace {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 390px;
+                gap: 16px;
+                align-items: start;
+            }
+            .workspace-right {
+                position: sticky;
+                top: 12px;
+                max-height: calc(100vh - 24px);
+                overflow-y: auto;
+            }
+            .workspace-right::-webkit-scrollbar { width: 6px; }
+            .workspace-right::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+            .pc-sidebar-cart { display: block; }
+            .bottom-bar { display: none !important; }
+            .cust-toggle-icon { display: none; }
+            .cust-body.hidden { display: block !important; }
+            .workspace-right .form-grid { grid-template-columns: 1fr; gap: 8px; }
+            .workspace-right .form-group input { font-size: 14px; padding: 8px 10px; }
+            .sidebar-cart-list {
+                max-height: 250px; overflow-y: auto; margin: 8px 0;
+                border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+            }
+            .sc-row {
+                display: flex; justify-content: space-between; align-items: center; gap: 6px;
+                padding: 7px 2px; border-bottom: 1px dashed #edf2f7; font-size: 12.5px;
+            }
+            .sc-row:last-child { border-bottom: none; }
+            .sc-name { font-weight: 700; color: #0f172a; line-height: 1.3; }
+            .sc-meta { font-size: 11.5px; color: #64748b; }
+            .sc-qty-btn {
+                width: 24px; height: 24px; border: 1px solid var(--border); background: #f8fafc;
+                border-radius: 5px; font-weight: 700; cursor: pointer;
+            }
+        }
 
         /* ==========================================
            客戶留底訂購單 原生列印樣式 (A4 直式)
@@ -359,14 +538,14 @@
                         鍠嘉文化教育用品社
                         <span class="brand-sub-pill">有誠意書坊</span>
                     </h1>
-                    <p class="brand-tagline">國小各版本參考書・評量・測驗卷專業經銷｜線上訂購系統</p>
+                    <p class="brand-tagline">國小各版本參考書・評量・測驗卷專業經銷</p>
                 </div>
             </div>
             <div class="brand-right-actions">
                 <button class="install-app-btn" id="pwa-install-btn" onclick="triggerAppInstall('有誠意書坊線上訂購')">
-                    📲 安裝成桌面 / 手機 APP
+                    📲 安裝 APP
                 </button>
-                <div class="brand-contact-text">
+                <div class="brand-contact-text phone-hide">
                     📞 04-8392577 ｜ 彰化縣員林市員大路一段250巷15號
                 </div>
             </div>
@@ -378,83 +557,134 @@
 <div class="mode-switch-bar">
     <div class="mode-switch-inner">
         <button class="mode-tab active" id="tab-mode-order" onclick="switchFrontMode('order')">📝 線上選書訂購</button>
-        <button class="mode-tab" id="tab-mode-query" onclick="switchFrontMode('query')">🔍 Email 查詢訂單 / 補印帳單</button>
+        <button class="mode-tab" id="tab-mode-query" onclick="switchFrontMode('query')">🔍 查詢訂單 / 補印帳單</button>
     </div>
 </div>
 
 <div id="app-ui">
     <div class="container">
 
-        <!-- ==========================================
-             使用說明區塊（前後模式皆可隨時檢視）
-             ========================================== -->
+        <!-- 可收合使用說明（預設收合，釋放手機首屏空間） -->
         <div class="guide-card">
             <div class="guide-header" onclick="toggleGuide()">
-                <span>📖 線上訂購與帳單查詢使用說明（點擊展開 / 收合）</span>
-                <span id="guide-toggle-icon">▲ 收合</span>
+                <span>📖 線上訂購與帳單查詢說明</span>
+                <span id="guide-toggle-icon">▼ 展開</span>
             </div>
-            <div class="guide-body" id="guide-body">
+            <div class="guide-body hidden" id="guide-body">
                 <ol>
-                    <li><strong>填寫客戶資料</strong>：請完整填寫「客戶名稱（學校／單位／家長）」、「聯絡人」、「連絡電話」與 <strong>Email（必填）</strong>；系統將以 Email 作為您日後查詢訂單進度與補印帳單的唯一憑證。</li>
-                    <li><strong>挑選書目與計價</strong>：依「年級」、「出版社」與「適用版本」切換書單並調整數量；享有專案折數之品項會自動計算優惠價，其餘品項依標示售價計算。</li>
-                    <li><strong>送出與列印留底單</strong>：送出前可點底部「列印預覽留底單」核對；按下「確認送出訂單」後，可直接點擊<strong>「列印 / 另存 PDF 留底訂購單」</strong>保存正式憑證。</li>
-                    <li><strong>查詢紀錄與補印帳單</strong>：點擊上方 <strong>「🔍 Email 查詢訂單 / 補印帳單」</strong>，輸入訂購時的 Email 與連絡電話，即可安全查看所有歷史訂單處理狀態（待處理／已叫貨／已出貨）並隨時補印留底帳單。</li>
-                    <li><strong>建立桌面捷徑 / 手機 APP</strong>：點擊右上角「📲 安裝成桌面 / 手機 APP」，即可將本訂購系統加到電腦桌面或手機主畫面，下次一鍵開啟使用。</li>
+                    <li><strong>挑選書目</strong>：依「年級」➔「原廠教材／綜合副牌」➔「出版社」選書；系統會自動暫存已選書單，切換 App 不會遺失。</li>
+                    <li><strong>填寫客戶資料</strong>：請填寫「客戶名稱」、「聯絡人」、「連絡電話」與 <strong>Email（必填）</strong>，系統會自動記住供下次快速帶入。</li>
+                    <li><strong>送出與留底</strong>：按下「確認送出訂單」後，可一鍵複製訂單摘要貼給 LINE，或點擊「列印 / 另存 PDF 留底訂購單」。</li>
+                    <li><strong>查詢與補印</strong>：隨時點擊上方「🔍 查詢訂單 / 補印帳單」，輸入 Email 與連絡電話即可查看進度並補印帳單。</li>
                 </ol>
             </div>
         </div>
 
         <!-- ==========================================
-             模式一：線上選書訂購
+             模式一：線上選書訂購（手機/平板單欄，筆電左右雙欄）
              ========================================== -->
         <div id="panel-order">
-            <!-- 客戶資料表單 -->
-            <div class="card">
-                <h2 class="section-heading">📋 第一步：填寫客戶資料</h2>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>客戶名稱（學校 / 單位 / 家長） <span class="req">*</span></label>
-                        <input type="text" id="cust-company" placeholder="例：員林國小、王小明家長">
+            <div class="order-workspace">
+
+                <!-- 左側主選書區 -->
+                <div class="workspace-left">
+                    <!-- 優惠折數公告條（同步七大出版社） -->
+                    <div class="promo-strip">
+                        <strong>🏷️ 專案優惠：</strong>
+                        <span>原廠（康軒／南一／翰林）自修 <strong>7.5折</strong>・評量/測驗卷/講義 <strong>6.5折</strong></span>
+                        <span>｜ 綜合副牌（良品／明霖／奇鼎／鼎甲）全面 <strong>5折</strong></span>
                     </div>
-                    <div class="form-group">
-                        <label>聯絡人 <span class="req">*</span></label>
-                        <input type="text" id="cust-contact" placeholder="請輸入聯絡人或老師姓名">
+
+                    <!-- 黏性篩選頁籤區 -->
+                    <div class="tabs-wrapper" id="tabs-anchor">
+                        <!-- 1. 出版社兩大分類 -->
+                        <div class="pub-group-bar" id="pub-group-bar"></div>
+                        <!-- 2. 該分類下的出版社 -->
+                        <div class="tab-row pub-tabs" id="publisher-tabs"></div>
+                        <!-- 3. 年級 -->
+                        <div class="tab-row" id="grade-tabs"></div>
+                        <!-- 4. 適用版本（副牌專用） -->
+                        <div class="tab-row ver-tabs hidden" id="version-tabs"></div>
+                        <!-- 5. 商品類別快速篩選 -->
+                        <div class="tab-row cat-tabs" id="category-tabs"></div>
+                        <!-- 6. 書名搜尋 ＋ 學用/教用切換 -->
+                        <div class="filter-tools-row">
+                            <div class="search-wrap">
+                                <input type="text" id="book-search-input" class="search-input" placeholder="🔍 搜尋書名或科目..." oninput="onSearchInput()">
+                                <button type="button" id="search-clear-btn" class="search-clear" onclick="clearSearch()">×</button>
+                            </div>
+                            <div class="target-seg" id="target-seg">
+                                <button type="button" class="active" onclick="setTargetFilter('學用')">學用</button>
+                                <button type="button" onclick="setTargetFilter('全部')">全部</button>
+                                <button type="button" onclick="setTargetFilter('教用')">教用</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 書單列表 -->
+                    <div class="card" id="book-list-card">
+                        <div id="book-list"></div>
                     </div>
                 </div>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>連絡電話 <span class="req">*</span></label>
-                        <input type="tel" id="cust-phone" placeholder="例：0912-345678 或 04-8392577#12">
+
+                <!-- 右側欄（PC 固定顯示購物車＋客戶表單；手機/平板為下方客戶資料卡片） -->
+                <div class="workspace-right">
+                    <!-- PC 專屬側邊購物車 -->
+                    <div class="card pc-sidebar-cart">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <h2 class="section-heading">🛒 已選書單明細</h2>
+                            <button type="button" class="link-btn" onclick="clearCart()">清空重選</button>
+                        </div>
+                        <div id="pc-cart-body" class="sidebar-cart-list"></div>
+                        <div id="pc-cart-summary" style="font-size:13.5px; line-height:1.7; padding:6px 0;"></div>
+                        <div style="display:flex; gap:8px; margin-top:8px;">
+                            <button class="btn-print" style="flex:1;" onclick="printDraftReceipt()">🖨️ 列印預覽</button>
+                            <button class="submit-btn" id="pc-submit-btn" style="flex:1.4;" onclick="submitOnlineOrder()">確認送出訂單</button>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label>Email（用於查詢訂單與補印帳單） <span class="req">*</span></label>
-                        <input type="email" id="cust-email" placeholder="example@gmail.com">
+
+                    <!-- 客戶資料表單卡片 -->
+                    <div class="card" id="cust-card">
+                        <div class="cust-header" onclick="toggleCustCard()">
+                            <h2 class="section-heading">📋 客戶聯絡資料</h2>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span class="cust-status-pill" id="cust-status-pill">未填寫</span>
+                                <span class="cust-toggle-icon" id="cust-toggle-icon" style="font-size:12px; color:#64748b;">▲ 收合</span>
+                            </div>
+                        </div>
+                        <div class="cust-body" id="cust-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>客戶名稱（學校 / 單位 / 家長） <span class="req">*</span></label>
+                                    <input type="text" id="cust-company" placeholder="例：員林國小、王小明家長" oninput="onCustInfoChange()">
+                                </div>
+                                <div class="form-group">
+                                    <label>聯絡人 <span class="req">*</span></label>
+                                    <input type="text" id="cust-contact" placeholder="請輸入聯絡人或老師姓名" oninput="onCustInfoChange()">
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>連絡電話 <span class="req">*</span></label>
+                                    <input type="tel" id="cust-phone" placeholder="例：0912-345678" oninput="onCustInfoChange()">
+                                </div>
+                                <div class="form-group">
+                                    <label>Email（查詢訂單與補印帳單用） <span class="req">*</span></label>
+                                    <input type="email" id="cust-email" placeholder="example@gmail.com" oninput="onCustInfoChange()">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>訂單備註（選填）</label>
+                                <input type="text" id="buyer-note" placeholder="例：取書時間、送書地點、特殊需求...">
+                            </div>
+                            <div class="cust-actions-row">
+                                <span>💾 資料將自動暫存於本裝置</span>
+                                <button type="button" class="link-btn" onclick="clearSavedCustInfo()">清除記憶資料</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>訂單備註（選填）</label>
-                    <input type="text" id="buyer-note" placeholder="例：希望取書時間、學校送書地點、特殊需求...">
-                </div>
-            </div>
 
-            <!-- 優惠折數公告條（統一顯示 7.5折 / 6.5折 / 5折） -->
-            <div class="promo-strip">
-                <strong>🏷️ 本期專案優惠折數：</strong>
-                <span>康軒自修 <strong>7.5折</strong></span> ・
-                <span>康軒評量 / 測驗卷 <strong>6.5折</strong></span> ・
-                <span>良品 / 明霖 / 奇鼎 <strong>5折</strong></span>
-            </div>
-
-            <!-- 篩選頁籤 -->
-            <div class="tabs-wrapper">
-                <div class="tab-row" id="grade-tabs"></div>
-                <div class="tab-row pub-tabs" id="publisher-tabs"></div>
-                <div class="tab-row ver-tabs hidden" id="version-tabs"></div>
-            </div>
-
-            <!-- 書單列表 -->
-            <div class="card">
-                <div id="book-list"></div>
             </div>
         </div>
 
@@ -463,7 +693,7 @@
              ========================================== -->
         <div id="panel-query" class="hidden">
             <div class="card">
-                <h2 class="section-heading">🔍 輸入訂購 Email 與連絡電話查詢訂單／補印帳單</h2>
+                <h2 class="section-heading" style="margin-bottom:12px;">🔍 輸入訂購 Email 與連絡電話查詢訂單／補印帳單</h2>
                 <div class="form-grid" style="margin-bottom:8px;">
                     <div class="form-group">
                         <label>訂購 Email <span class="req">*</span></label>
@@ -475,7 +705,7 @@
                     </div>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <span style="font-size:12px; color:#64748b;">※ 為保護您的個資安全，須同時核對 Email 與連絡電話才可檢視明細與補印帳單。</span>
+                    <span style="font-size:12px; color:#64748b;">※ 須同時核對 Email 與連絡電話才可檢視明細與補印帳單。</span>
                     <button class="submit-btn" onclick="searchOrdersByEmail()">🔍 驗證並查詢訂單</button>
                 </div>
             </div>
@@ -486,25 +716,22 @@
         <!-- 企業頁尾 -->
         <footer class="brand-footer">
             <strong>鍠嘉文化教育用品社（有誠意書坊）</strong><br>
-            住址：彰化縣員林市員大路一段250巷15號 ｜ 電話：04-8392577 ｜ Email：kingwolfe01@gmail.com<br>
-            <span style="font-size:11.5px; color:#64748b;">本線上訂購系統專供學校、教師及家長選書下單使用，送出後可隨時透過 Email 查詢與補印帳單。</span>
+            住址：彰化縣員林市員大路一段250巷15號 ｜ 電話：04-8392577 ｜ Email：kingwolfe01@gmail.com
         </footer>
     </div>
 
-    <!-- 底部結帳與列印列（僅選書訂購模式顯示） -->
+    <!-- 底部結帳與列印列（手機單列、平板三鈕、PC 隱藏） -->
     <div class="bottom-bar" id="order-bottom-bar">
         <div class="total-box">
             <div class="total-main">
-                已選 <span class="qty-hl" id="total-qty">0</span> 本 ｜ 優惠總額 <span class="amt-hl" id="total-final">$0</span>
+                已選 <span class="qty-hl" id="total-qty">0</span> 本 ｜ <span class="amt-hl" id="total-final">$0</span>
             </div>
-            <div class="total-sub" id="total-sub-line">
-                尚未挑選書籍
-            </div>
+            <div class="total-sub" id="total-sub-line">尚未挑選書籍</div>
         </div>
         <div class="btn-group">
-            <button class="btn-outline" onclick="openCartModal()">🛒 查看清單</button>
-            <button class="btn-print" onclick="printDraftReceipt()">🖨️ 列印預覽留底單</button>
-            <button class="submit-btn" id="order-submit-btn" onclick="submitOnlineOrder()">確認送出訂單</button>
+            <button class="btn-outline" onclick="openCartModal()">🛒 清單</button>
+            <button class="btn-print phone-hide" onclick="printDraftReceipt()">🖨️ 列印預覽</button>
+            <button class="submit-btn" id="order-submit-btn" onclick="submitOnlineOrder()">送出訂單</button>
         </div>
     </div>
 </div>
@@ -534,8 +761,9 @@
         </div>
         <div class="modal-body" id="success-modal-body"></div>
         <div class="modal-footer">
-            <button class="btn-print" id="success-print-btn" style="font-size:14px; padding:9px 16px;">🖨️ 列印 / 另存 PDF 留底訂購單</button>
-            <button class="submit-btn" style="padding:9px 20px; background:#15803d;" onclick="closeModal('success-modal')">完成</button>
+            <button class="btn-copy-line" id="success-copy-btn">📋 複製摘要貼 LINE</button>
+            <button class="btn-print" id="success-print-btn">🖨️ 列印 / 另存 PDF</button>
+            <button class="submit-btn" style="padding:9px 18px; background:#15803d;" onclick="closeModal('success-modal')">完成</button>
         </div>
     </div>
 </div>
@@ -551,7 +779,7 @@
             <p style="margin-top:0;">將本系統加入桌面或主畫面後，即可像一般電腦軟體或手機 APP 一樣直接點擊開啟：</p>
             <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
                 <strong>💻 Windows / Mac 電腦（Chrome / Edge）：</strong><br>
-                1. 點擊瀏覽器網址列最右側的 <strong>「安裝（電腦+向下箭頭）」</strong> 圖示，或右上角 <strong>「⋮」＞「投放、儲存及分享」＞「安裝頁面成為應用程式」</strong>。<br>
+                1. 點擊瀏覽器網址列最右側的 <strong>「安裝」</strong> 圖示，或右上角 <strong>「⋮」＞「安裝頁面成為應用程式」</strong>。<br>
                 2. 或點擊下方按鈕直接下載 Windows 桌面捷徑檔：
                 <div style="margin-top:8px;">
                     <button class="btn-print" onclick="downloadWindowsShortcut('鍠嘉文化_有誠意書坊線上訂購')">💾 下載 Windows 桌面捷徑 (.url)</button>
@@ -580,19 +808,28 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbxHrE1zJCseWCNFrRuvhrcz-xLHIWZra_eUwHMtJKi9vCB3C6twK6ef55bJ-wyqOnxN/exec';
     const GRADE_ORDER = ['一年級', '二年級', '三年級', '四年級', '五年級', '六年級'];
     const SUBJECT_ORDER = ['國語', '數學', '生活', '自然', '社會', '英語', '其他'];
+    const MAJOR_PUBS = ['康軒', '南一', '翰林'];
+    const CAT_FILTERS = ['全部', '自修', '評量', '測驗卷', '講義', '簿本'];
+
+    const LS_CART_KEY = 'hj_order_cart_v2';
+    const LS_CUST_KEY = 'hj_order_cust_v2';
 
     let catalog = [];
     let skuMap = {};
     let cart = {};
+    let currentPubGroup = 'major'; // 'major' | 'other'
     let currentGrade = '一年級';
     let currentPublisher = '';
     let currentVersion = '全部';
+    let currentCategory = '全部';
+    let currentTarget = '學用'; // '學用' | '全部' | '教用'
+    let searchKeyword = '';
     let lastSubmittedReceipt = null;
     let queriedOrders = [];
+    let isSubmittingOrder = false;
 
-    
     // ==========================================
-    // PWA / 桌面 APP & PC 捷徑一鍵安裝引擎
+    // PWA / 桌面 APP & PC 捷徑安裝
     // ==========================================
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -610,19 +847,15 @@
         if (deferredInstallPrompt) {
             deferredInstallPrompt.prompt();
             const choice = await deferredInstallPrompt.userChoice;
-            if (choice && choice.outcome === 'accepted') {
-                deferredInstallPrompt = null;
-            }
+            if (choice && choice.outcome === 'accepted') deferredInstallPrompt = null;
             return;
         }
-        // 開啟跨平台安裝引導與 PC 捷徑下載視窗
         document.getElementById('pwa-modal-title').innerText = `📲 安裝「${appTitle}」至桌面 / 主畫面`;
         document.getElementById('pwa-modal').classList.add('show');
     }
 
     function downloadWindowsShortcut(shortcutName) {
-        const targetUrl = window.location.href;
-        const content = `[InternetShortcut]\r\nURL=${targetUrl}\r\nIconIndex=0\r\n`;
+        const content = `[InternetShortcut]\r\nURL=${window.location.href}\r\nIconIndex=0\r\n`;
         const blob = new Blob([content], { type: 'application/internet-shortcut' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -632,9 +865,9 @@
         document.body.removeChild(a);
     }
 
-
-    let isSubmittingOrder = false;
-
+    // ==========================================
+    // 共用工具函式
+    // ==========================================
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -666,6 +899,93 @@
         icon.innerText = isHidden ? '▼ 展開' : '▲ 收合';
     }
 
+    function toggleCustCard(forceOpen) {
+        if (window.innerWidth >= 1100) return; // PC 側邊欄固定展開
+        const body = document.getElementById('cust-body');
+        const icon = document.getElementById('cust-toggle-icon');
+        const shouldHide = forceOpen ? false : !body.classList.contains('hidden');
+        body.classList.toggle('hidden', shouldHide);
+        icon.innerText = shouldHide ? '▼ 展開填寫' : '▲ 收合';
+    }
+
+    // ==========================================
+    // localStorage 暫存（購物車 & 客戶資料）
+    // ==========================================
+    function saveCartToStorage() {
+        try { localStorage.setItem(LS_CART_KEY, JSON.stringify(cart)); } catch (e) {}
+    }
+
+    function loadCartFromStorage() {
+        try {
+            const raw = localStorage.getItem(LS_CART_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                const cleaned = {};
+                for (const k in parsed) {
+                    const q = parseInt(parsed[k], 10) || 0;
+                    if (q > 0 && skuMap[k]) cleaned[k] = Math.min(999, q);
+                }
+                cart = cleaned;
+            }
+        } catch (e) {}
+    }
+
+    function onCustInfoChange() {
+        const data = {
+            company: document.getElementById('cust-company').value.trim(),
+            contact: document.getElementById('cust-contact').value.trim(),
+            phone: document.getElementById('cust-phone').value.trim(),
+            email: document.getElementById('cust-email').value.trim()
+        };
+        try { localStorage.setItem(LS_CUST_KEY, JSON.stringify(data)); } catch (e) {}
+        updateCustStatusPill();
+    }
+
+    function loadCustInfoFromStorage() {
+        try {
+            const raw = localStorage.getItem(LS_CUST_KEY);
+            if (!raw) { updateCustStatusPill(); return; }
+            const d = JSON.parse(raw);
+            if (d.company) document.getElementById('cust-company').value = d.company;
+            if (d.contact) document.getElementById('cust-contact').value = d.contact;
+            if (d.phone) document.getElementById('cust-phone').value = d.phone;
+            if (d.email) document.getElementById('cust-email').value = d.email;
+            updateCustStatusPill();
+            // 若手機版已自動帶入完整聯絡資料，預設收合客戶表單卡片讓畫面更俐落
+            if (window.innerWidth < 1100 && d.company && d.contact && d.phone && d.email) {
+                document.getElementById('cust-body').classList.add('hidden');
+                document.getElementById('cust-toggle-icon').innerText = '▼ 展開修改';
+            }
+        } catch (e) {
+            updateCustStatusPill();
+        }
+    }
+
+    function clearSavedCustInfo() {
+        if (!confirm('確定要清除本裝置記住的客戶聯絡資料嗎？')) return;
+        try { localStorage.removeItem(LS_CUST_KEY); } catch (e) {}
+        ['cust-company', 'cust-contact', 'cust-phone', 'cust-email', 'buyer-note'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        updateCustStatusPill();
+    }
+
+    function updateCustStatusPill() {
+        const company = document.getElementById('cust-company').value.trim();
+        const contact = document.getElementById('cust-contact').value.trim();
+        const phone = document.getElementById('cust-phone').value.trim();
+        const email = document.getElementById('cust-email').value.trim();
+        const pill = document.getElementById('cust-status-pill');
+        if (company && contact && phone && email && email.includes('@')) {
+            pill.className = 'cust-status-pill ready';
+            pill.innerText = `✅ ${company}`;
+        } else {
+            pill.className = 'cust-status-pill';
+            pill.innerText = '請填寫資料';
+        }
+    }
+
     function switchFrontMode(mode) {
         const isOrder = (mode === 'order');
         document.getElementById('tab-mode-order').classList.toggle('active', isOrder);
@@ -684,9 +1004,12 @@
         }
     }
 
+    // ==========================================
+    // 折數與價格邏輯（對齊七大出版社）
+    // ==========================================
     function getDefaultDiscount(book) {
-        if (['良品', '明霖', '奇鼎'].includes(book.publisher)) return 50;
-        if (book.publisher === '康軒') {
+        if (['良品', '明霖', '奇鼎', '鼎甲'].includes(book.publisher)) return 50;
+        if (['康軒', '南一', '翰林'].includes(book.publisher)) {
             if (book.category === '自修') return 75;
             if (['評量', '測驗卷', '講義', '自修評量'].includes(book.category)) return 65;
             return 100;
@@ -696,9 +1019,7 @@
 
     function getBookDiscount(book) {
         const d = Number(book.discount);
-        if (book.discount !== undefined && book.discount !== '' && d >= 1 && d <= 100) {
-            return d;
-        }
+        if (book.discount !== undefined && book.discount !== '' && d >= 1 && d <= 100) return d;
         return getDefaultDiscount(book);
     }
 
@@ -710,8 +1031,7 @@
 
     function formatDiscLabel(disc) {
         if (disc >= 100) return '';
-        const zhe = Number((disc / 10).toFixed(2));
-        return `${zhe}折`;
+        return `${Number((disc / 10).toFixed(2))}折`;
     }
 
     function isFrontendVisible(book) {
@@ -723,6 +1043,21 @@
         return true;
     }
 
+    function getPubGroup(pub) {
+        return MAJOR_PUBS.includes(pub) ? 'major' : 'other';
+    }
+
+    function matchesCategoryFilter(book, filter) {
+        if (filter === '全部') return true;
+        const cat = book.category || '';
+        if (filter === '簿本') return ['練習簿', '重點複習', '作業簿', '隨堂演練', '課堂練習'].includes(cat);
+        if (filter === '評量') return ['評量', '資優評量', '自修評量'].includes(cat);
+        return cat === filter;
+    }
+
+    // ==========================================
+    // 載入書目與頁籤渲染
+    // ==========================================
     async function loadCatalog() {
         showLoading('正在載入最新書單與價格...');
         try {
@@ -732,16 +1067,22 @@
 
             catalog = json.data.filter(isFrontendVisible);
             skuMap = {};
-            const pubs = [];
             catalog.forEach(b => {
                 b.discount = getBookDiscount(b);
                 b.salePrice = getUnitSalePrice(b);
                 skuMap[b.sku] = b;
-                if (b.publisher && !pubs.includes(b.publisher)) pubs.push(b.publisher);
             });
-            currentPublisher = pubs[0] || '';
+
+            loadCartFromStorage();
+            loadCustInfoFromStorage();
+
+            const majorAvailable = MAJOR_PUBS.filter(p => catalog.some(b => b.publisher === p));
+            currentPubGroup = majorAvailable.length ? 'major' : 'other';
+            currentPublisher = majorAvailable[0] || (catalog[0] ? catalog[0].publisher : '');
+
             renderTabs();
             renderBookList();
+            updateTotals();
         } catch (err) {
             alert('書單載入失敗，請稍後再試：' + err.message);
         } finally {
@@ -749,15 +1090,62 @@
         }
     }
 
-    function renderTabs() {
-        const pubs = [...new Set(catalog.map(b => b.publisher).filter(Boolean))];
-        document.getElementById('grade-tabs').innerHTML = GRADE_ORDER.map(g =>
-            `<button class="tab-btn ${g === currentGrade ? 'active' : ''}" onclick="setGrade('${escapeHtml(g)}')">${escapeHtml(g)}</button>`
-        ).join('');
-        document.getElementById('publisher-tabs').innerHTML = pubs.map(p =>
-            `<button class="tab-btn ${p === currentPublisher ? 'active' : ''}" onclick="setPublisher('${escapeHtml(p)}')">${escapeHtml(p)}</button>`
-        ).join('');
+    function getCartCounts() {
+        const byGroup = { major: 0, other: 0 };
+        const byPub = {};
+        const byGrade = {};
+        for (const sku in cart) {
+            const qty = cart[sku];
+            if (qty <= 0) continue;
+            const b = skuMap[sku];
+            if (!b) continue;
+            const grp = getPubGroup(b.publisher);
+            byGroup[grp] += qty;
+            byPub[b.publisher] = (byPub[b.publisher] || 0) + qty;
+            if (b.publisher === currentPublisher) {
+                byGrade[b.grade] = (byGrade[b.grade] || 0) + qty;
+            }
+        }
+        return { byGroup, byPub, byGrade };
+    }
 
+    function renderTabs() {
+        const counts = getCartCounts();
+        const allPubs = [...new Set(catalog.map(b => b.publisher).filter(Boolean))];
+        const majorPubs = MAJOR_PUBS.filter(p => allPubs.includes(p));
+        const otherPubs = allPubs.filter(p => !MAJOR_PUBS.includes(p));
+
+        // 1. 兩大分類按鈕
+        document.getElementById('pub-group-bar').innerHTML = `
+            <button class="pub-group-btn ${currentPubGroup === 'major' ? 'active' : ''}" onclick="setPubGroup('major')">
+                🏫 原廠教材 ${counts.byGroup.major > 0 ? `<span class="tab-count-badge">${counts.byGroup.major}</span>` : ''}
+            </button>
+            <button class="pub-group-btn ${currentPubGroup === 'other' ? 'active' : ''}" onclick="setPubGroup('other')">
+                📚 綜合副牌 ${counts.byGroup.other > 0 ? `<span class="tab-count-badge">${counts.byGroup.other}</span>` : ''}
+            </button>
+        `;
+
+        // 2. 該分類下的出版社
+        const activePubList = currentPubGroup === 'major' ? majorPubs : otherPubs;
+        if (activePubList.length && !activePubList.includes(currentPublisher)) {
+            currentPublisher = activePubList[0];
+        }
+        document.getElementById('publisher-tabs').innerHTML = activePubList.map(p => {
+            const c = counts.byPub[p] || 0;
+            return `<button class="tab-btn ${p === currentPublisher ? 'active' : ''}" onclick="setPublisher('${escapeHtml(p)}')">
+                ${escapeHtml(p)} ${c > 0 ? `<span class="tab-count-badge">${c}</span>` : ''}
+            </button>`;
+        }).join('');
+
+        // 3. 年級
+        document.getElementById('grade-tabs').innerHTML = GRADE_ORDER.map(g => {
+            const c = counts.byGrade[g] || 0;
+            return `<button class="tab-btn ${g === currentGrade ? 'active' : ''}" onclick="setGrade('${escapeHtml(g)}')">
+                ${escapeHtml(g)} ${c > 0 ? `<span class="tab-count-badge">${c}</span>` : ''}
+            </button>`;
+        }).join('');
+
+        // 4. 適用版本（當該出版社該年級有多個版本時顯示）
         const versions = [...new Set(
             catalog.filter(b => b.publisher === currentPublisher && b.grade === currentGrade)
                    .map(b => b.version).filter(Boolean)
@@ -773,19 +1161,91 @@
             vTabs.classList.add('hidden');
             currentVersion = '全部';
         }
+
+        // 5. 商品類別篩選
+        document.getElementById('category-tabs').innerHTML = CAT_FILTERS.map(c =>
+            `<button class="tab-btn ${c === currentCategory ? 'active' : ''}" onclick="setCategory('${escapeHtml(c)}')">${escapeHtml(c)}</button>`
+        ).join('');
     }
 
-    function setGrade(g) { currentGrade = g; renderTabs(); renderBookList(); }
-    function setPublisher(p) { currentPublisher = p; currentVersion = '全部'; renderTabs(); renderBookList(); }
-    function setVersion(v) { currentVersion = v; renderTabs(); renderBookList(); }
+    function scrollToBookList() {
+        const anchor = document.getElementById('tabs-anchor');
+        if (!anchor) return;
+        const rect = anchor.getBoundingClientRect();
+        if (rect.top < 0) {
+            anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function setPubGroup(grp) {
+        currentPubGroup = grp;
+        currentVersion = '全部';
+        currentCategory = '全部';
+        renderTabs();
+        renderBookList();
+        scrollToBookList();
+    }
+    function setPublisher(p) {
+        currentPublisher = p;
+        currentVersion = '全部';
+        renderTabs();
+        renderBookList();
+        scrollToBookList();
+    }
+    function setGrade(g) {
+        currentGrade = g;
+        renderTabs();
+        renderBookList();
+        scrollToBookList();
+    }
+    function setVersion(v) {
+        currentVersion = v;
+        renderTabs();
+        renderBookList();
+    }
+    function setCategory(c) {
+        currentCategory = c;
+        renderTabs();
+        renderBookList();
+    }
+    function setTargetFilter(t) {
+        currentTarget = t;
+        document.querySelectorAll('#target-seg button').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText === t);
+        });
+        renderBookList();
+    }
+    function onSearchInput() {
+        const val = document.getElementById('book-search-input').value.trim();
+        searchKeyword = val.toLowerCase();
+        document.getElementById('search-clear-btn').classList.toggle('show', val.length > 0);
+        renderBookList();
+    }
+    function clearSearch() {
+        document.getElementById('book-search-input').value = '';
+        searchKeyword = '';
+        document.getElementById('search-clear-btn').classList.remove('show');
+        renderBookList();
+    }
 
     function renderBookList() {
         const container = document.getElementById('book-list');
         let list = catalog.filter(b => b.grade === currentGrade && b.publisher === currentPublisher);
         if (currentVersion !== '全部') list = list.filter(b => b.version === currentVersion);
+        if (currentCategory !== '全部') list = list.filter(b => matchesCategoryFilter(b, currentCategory));
+        if (currentTarget !== '全部') {
+            list = list.filter(b => (b.target || '學用') === currentTarget);
+        }
+        if (searchKeyword) {
+            list = list.filter(b =>
+                `${b.name} ${b.subject} ${b.category} ${b.version}`.toLowerCase().includes(searchKeyword)
+            );
+        }
 
         if (!list.length) {
-            container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">此分類目前無書目</div>';
+            container.innerHTML = `<div style="text-align:center; padding:32px 16px; color:#64748b;">
+                此篩選條件目前無符合書目${currentTarget === '教用' ? '<br><small>（部分出版社僅提供學用版本，可切換為「學用」或「全部」）</small>' : ''}
+            </div>`;
             return;
         }
 
@@ -796,8 +1256,11 @@
 
         let html = '';
         subjects.forEach(subj => {
-            html += `<div class="subject-group"><div class="subject-title">${escapeHtml(subj)}</div>`;
-            list.filter(b => b.subject === subj).forEach(b => {
+            const subjBooks = list.filter(b => b.subject === subj);
+            html += `<div class="subject-group">
+                <div class="subject-title"><span>${escapeHtml(subj)}</span><small style="font-weight:600; color:#64748b;">${subjBooks.length} 項</small></div>
+                <div class="book-grid">`;
+            subjBooks.forEach(b => {
                 const qty = cart[b.sku] || 0;
                 const safeSku = escapeHtml(b.sku);
                 const targetBadge = b.target === '教用'
@@ -807,19 +1270,20 @@
                 let priceHtml = '';
                 if (b.price > 0) {
                     if (b.discount < 100) {
-                        priceHtml = `<span class="badge badge-disc">${escapeHtml(formatDiscLabel(b.discount))}</span> <span class="price-orig">定價 $${b.price}</span> <span class="price-sale">優惠價 $${b.salePrice}</span>`;
+                        priceHtml = `<span class="badge badge-disc">${escapeHtml(formatDiscLabel(b.discount))}</span> <span class="price-orig">$${b.price}</span> <span class="price-sale">$${b.salePrice}</span>`;
                     } else {
                         priceHtml = `<span class="price-plain">$${b.salePrice}</span>`;
-                    }
-                    if (qty > 0) {
-                        priceHtml += ` <span class="subtotal-chip">小計 $${(b.salePrice * qty).toLocaleString()}</span>`;
                     }
                 } else {
                     priceHtml = `<span style="color:#94a3b8;">價格另計</span>`;
                 }
 
+                const subHtml = (qty > 0 && b.price > 0)
+                    ? `<span class="subtotal-chip" data-sub-sku="${safeSku}">小計 $${(b.salePrice * qty).toLocaleString()}</span>`
+                    : `<span class="subtotal-chip hidden" data-sub-sku="${safeSku}"></span>`;
+
                 html += `
-                <div class="book-item ${qty > 0 ? 'selected-row' : ''}">
+                <div class="book-item ${qty > 0 ? 'selected-row' : ''}" data-row-sku="${safeSku}">
                     <div class="book-info">
                         <div class="book-name">
                             <span>${escapeHtml(b.name)}</span>
@@ -827,28 +1291,51 @@
                             ${targetBadge}
                         </div>
                         <div class="book-meta">
-                            ${b.version ? `<span>適用：${escapeHtml(b.version)}</span>` : ''}
+                            ${b.version ? `<span>${escapeHtml(b.version)}</span>` : ''}
                             ${priceHtml}
+                            ${subHtml}
                         </div>
                     </div>
                     <div class="qty-controls">
-                        <button class="qty-btn" onclick="changeQty('${safeSku}', -1)">-</button>
-                        <input type="number" min="0" max="999" class="qty-input" value="${qty}" onchange="setQty('${safeSku}', this.value)">
-                        <button class="qty-btn" onclick="changeQty('${safeSku}', 1)">+</button>
+                        <button type="button" class="qty-btn" onclick="changeQty('${safeSku}', -1)">−</button>
+                        <input type="number" inputmode="numeric" min="0" max="999" class="qty-input" data-input-sku="${safeSku}" value="${qty}" onchange="setQty('${safeSku}', this.value)">
+                        <button type="button" class="qty-btn" onclick="changeQty('${safeSku}', 1)">＋</button>
                     </div>
                 </div>`;
             });
-            html += `</div>`;
+            html += `</div></div>`;
         });
         container.innerHTML = html;
-        updateTotals();
+    }
+
+    // 局部更新單一書目列，避免整頁重繪造成手機畫面跳動
+    function syncBookRowUI(sku) {
+        const qty = cart[sku] || 0;
+        const b = skuMap[sku];
+        const row = document.querySelector(`[data-row-sku="${CSS.escape(sku)}"]`);
+        if (row) row.classList.toggle('selected-row', qty > 0);
+        const inp = document.querySelector(`[data-input-sku="${CSS.escape(sku)}"]`);
+        if (inp) inp.value = qty;
+        const sub = document.querySelector(`[data-sub-sku="${CSS.escape(sku)}"]`);
+        if (sub && b) {
+            if (qty > 0 && b.price > 0) {
+                sub.innerText = `小計 $${(b.salePrice * qty).toLocaleString()}`;
+                sub.classList.remove('hidden');
+            } else {
+                sub.classList.add('hidden');
+            }
+        }
     }
 
     function changeQty(sku, delta) {
         const next = Math.min(999, Math.max(0, (cart[sku] || 0) + delta));
         if (next === 0) delete cart[sku]; else cart[sku] = next;
-        renderBookList();
+        saveCartToStorage();
+        syncBookRowUI(sku);
+        renderTabs();
+        updateTotals();
     }
+
     function setQty(sku, val) {
         let num = parseInt(val, 10) || 0;
         if (num > 999) {
@@ -857,9 +1344,20 @@
         }
         num = Math.max(0, num);
         if (num === 0) delete cart[sku]; else cart[sku] = num;
-        renderBookList();
+        saveCartToStorage();
+        syncBookRowUI(sku);
+        renderTabs();
+        updateTotals();
     }
-    function clearCart() { cart = {}; renderBookList(); }
+
+    function clearCart() {
+        if (Object.keys(cart).length && !confirm('確定要清空目前已挑選的書籍嗎？')) return;
+        cart = {};
+        saveCartToStorage();
+        renderTabs();
+        renderBookList();
+        updateTotals();
+    }
 
     function calculateCartTotals() {
         let totalQty = 0, origTotal = 0, finalTotal = 0;
@@ -887,10 +1385,44 @@
         if (t.totalQty === 0) {
             subEl.innerText = '尚未挑選書籍';
         } else if (t.savedTotal > 0) {
-            subEl.innerHTML = `原價總計：${fmtMoney(t.origTotal)}（專案折扣共省下 <strong style="color:#15803d;">${fmtMoney(t.savedTotal)}</strong>）`;
+            subEl.innerHTML = `原價 ${fmtMoney(t.origTotal)}・省 <strong style="color:#15803d;">${fmtMoney(t.savedTotal)}</strong>`;
         } else {
-            subEl.innerText = `共挑選 ${t.itemList.length} 項書籍`;
+            subEl.innerText = `共 ${t.itemList.length} 項書籍`;
         }
+        renderPcSidebarCart(t);
+    }
+
+    function renderPcSidebarCart(t) {
+        const body = document.getElementById('pc-cart-body');
+        const sum = document.getElementById('pc-cart-summary');
+        if (!body || !sum) return;
+        if (!t.itemList.length) {
+            body.innerHTML = '<div style="text-align:center; padding:18px 8px; color:#94a3b8; font-size:13px;">尚未挑選書籍，請從左側選書</div>';
+            sum.innerHTML = '';
+            return;
+        }
+        body.innerHTML = t.itemList.map(b => {
+            const safeSku = escapeHtml(b.sku);
+            return `<div class="sc-row">
+                <div style="min-width:0; flex:1;">
+                    <div class="sc-name">${escapeHtml(b.name)}</div>
+                    <div class="sc-meta">${escapeHtml(b.publisher)} ${escapeHtml(b.grade)}・$${b.salePrice} × ${b.qty} = <strong style="color:#dc2626;">$${b.finalSub.toLocaleString()}</strong></div>
+                </div>
+                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <button type="button" class="sc-qty-btn" onclick="changeQty('${safeSku}', -1)">−</button>
+                    <strong style="min-width:20px; text-align:center;">${b.qty}</strong>
+                    <button type="button" class="sc-qty-btn" onclick="changeQty('${safeSku}', 1)">＋</button>
+                </div>
+            </div>`;
+        }).join('');
+
+        sum.innerHTML = `
+            <div style="display:flex; justify-content:space-between;"><span>總本數：</span><strong>${t.totalQty} 本（${t.itemList.length} 項）</strong></div>
+            ${t.savedTotal > 0 ? `<div style="display:flex; justify-content:space-between; color:#15803d;"><span>專案折扣省下：</span><strong>-${fmtMoney(t.savedTotal)}</strong></div>` : ''}
+            <div style="display:flex; justify-content:space-between; font-size:16px; margin-top:2px;">
+                <strong>應付總額：</strong><strong style="color:#dc2626; font-size:18px;">${fmtMoney(t.finalTotal)}</strong>
+            </div>
+        `;
     }
 
     function openCartModal() {
@@ -899,46 +1431,70 @@
         if (!t.itemList.length) {
             body.innerHTML = '<div style="text-align:center; padding:25px; color:#64748b;">您尚未挑選任何書籍</div>';
         } else {
-            let html = `<table class="cart-table">
+            // 手機卡片式
+            const cardsHtml = `<div class="mobile-detail-cards">` + t.itemList.map(b => {
+                const safeSku = escapeHtml(b.sku);
+                const hasDisc = b.discount < 100;
+                return `<div class="m-card">
+                    <div class="m-card-top">
+                        <div>
+                            <div class="m-card-title">${escapeHtml(b.name)}</div>
+                            <div class="m-card-sub">${escapeHtml(b.publisher)}・${escapeHtml(b.grade)} ${escapeHtml(b.subject)} ${hasDisc ? `(${escapeHtml(formatDiscLabel(b.discount))})` : ''}</div>
+                        </div>
+                        <div style="font-weight:800; color:#dc2626; white-space:nowrap;">$${b.finalSub.toLocaleString()}</div>
+                    </div>
+                    <div class="m-card-bottom">
+                        <span>單價 $${b.salePrice}</span>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" class="qty-btn" style="width:32px;height:32px;font-size:16px;" onclick="changeQty('${safeSku}', -1); openCartModal();">−</button>
+                            <strong style="min-width:22px; text-align:center;">${b.qty}</strong>
+                            <button type="button" class="qty-btn" style="width:32px;height:32px;font-size:16px;" onclick="changeQty('${safeSku}', 1); openCartModal();">＋</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('') + `</div>`;
+
+            // 平板／筆電表格式
+            let tableHtml = `<div class="desktop-table-wrap"><table class="cart-table">
                 <thead>
                     <tr>
-                        <th>出版社 / 年級</th>
-                        <th>書名</th>
-                        <th class="num">定價</th>
-                        <th style="text-align:center;">折數</th>
-                        <th class="num">單價</th>
-                        <th style="text-align:center;">數量</th>
-                        <th class="num">小計</th>
+                        <th>出版社 / 年級</th><th>書名</th><th class="num">定價</th>
+                        <th style="text-align:center;">折數</th><th class="num">單價</th>
+                        <th style="text-align:center;">數量</th><th class="num">小計</th>
                     </tr>
                 </thead><tbody>`;
             t.itemList.forEach(b => {
                 const hasDisc = b.discount < 100;
                 const safeSku = escapeHtml(b.sku);
-                html += `<tr>
+                tableHtml += `<tr>
                     <td>${escapeHtml(b.publisher)}<br><small style="color:#64748b;">${escapeHtml(b.grade)} ${escapeHtml(b.subject)}</small></td>
                     <td><strong>${escapeHtml(b.name)}</strong></td>
                     <td class="num">${b.price > 0 && hasDisc ? '$' + b.price : '-'}</td>
                     <td style="text-align:center;">${hasDisc ? escapeHtml(formatDiscLabel(b.discount)) : '-'}</td>
                     <td class="num" style="color:#dc2626; font-weight:700;">${b.price > 0 ? '$' + b.salePrice : '另計'}</td>
                     <td style="text-align:center; white-space:nowrap;">
-                        <button class="qty-btn" style="display:inline-flex;width:24px;height:24px;font-size:14px;" onclick="changeQty('${safeSku}', -1); openCartModal();">-</button>
+                        <button class="qty-btn" style="display:inline-flex;width:26px;height:26px;font-size:14px;" onclick="changeQty('${safeSku}', -1); openCartModal();">−</button>
                         <strong style="margin:0 5px;">${b.qty}</strong>
-                        <button class="qty-btn" style="display:inline-flex;width:24px;height:24px;font-size:14px;" onclick="changeQty('${safeSku}', 1); openCartModal();">+</button>
+                        <button class="qty-btn" style="display:inline-flex;width:26px;height:26px;font-size:14px;" onclick="changeQty('${safeSku}', 1); openCartModal();">＋</button>
                     </td>
                     <td class="num" style="font-weight:700;">${b.price > 0 ? '$' + b.finalSub.toLocaleString() : '-'}</td>
                 </tr>`;
             });
-            html += `</tbody></table>
-                <div style="margin-top:12px; padding:10px 12px; background:#f8fafc; border-radius:8px; text-align:right; font-size:14px; line-height:1.8;">
-                    合計本數：<strong>${t.totalQty}</strong> 本
-                    ${t.savedTotal > 0 ? `｜ 原價總計：<strong>${fmtMoney(t.origTotal)}</strong> ｜ 折扣省下：<span style="color:#15803d; font-weight:700;">-${fmtMoney(t.savedTotal)}</span>` : ''}<br>
-                    優惠應付總金額：<span style="color:#dc2626; font-size:18px; font-weight:800;">${fmtMoney(t.finalTotal)}</span>
-                </div>`;
-            body.innerHTML = html;
+            tableHtml += `</tbody></table></div>`;
+
+            const summaryHtml = `<div style="margin-top:12px; padding:10px 12px; background:#f8fafc; border-radius:8px; text-align:right; font-size:14px; line-height:1.8;">
+                合計本數：<strong>${t.totalQty}</strong> 本
+                ${t.savedTotal > 0 ? `｜ 原價：<strong>${fmtMoney(t.origTotal)}</strong> ｜ 省下：<span style="color:#15803d; font-weight:700;">-${fmtMoney(t.savedTotal)}</span>` : ''}<br>
+                優惠應付總金額：<span style="color:#dc2626; font-size:18px; font-weight:800;">${fmtMoney(t.finalTotal)}</span>
+            </div>`;
+            body.innerHTML = cardsHtml + tableHtml + summaryHtml;
         }
         document.getElementById('cart-modal').classList.add('show');
     }
 
+    // ==========================================
+    // 原生列印留底單
+    // ==========================================
     function printDraftReceipt() {
         const t = calculateCartTotals();
         if (!t.itemList.length) {
@@ -1006,20 +1562,13 @@
             <table class="receipt-table">
                 <thead>
                     <tr>
-                        <th style="width:32px;">項次</th>
-                        <th style="width:48px;">出版社</th>
-                        <th style="width:108px; white-space:nowrap;">年級/科目</th>
-                        <th>書名與版本</th>
-                        <th style="width:50px;">定價</th>
-                        <th style="width:46px;">折數</th>
-                        <th style="width:54px;">單價</th>
-                        <th style="width:40px;">數量</th>
-                        <th style="width:60px;">小計</th>
+                        <th style="width:32px;">項次</th><th style="width:48px;">出版社</th>
+                        <th style="width:108px; white-space:nowrap;">年級/科目</th><th>書名與版本</th>
+                        <th style="width:50px;">定價</th><th style="width:46px;">折數</th>
+                        <th style="width:54px;">單價</th><th style="width:40px;">數量</th><th style="width:60px;">小計</th>
                     </tr>
                 </thead>
-                <tbody>
-                    ${rowsHtml}
-                </tbody>
+                <tbody>${rowsHtml}</tbody>
             </table>
 
             <div class="receipt-summary">
@@ -1054,6 +1603,44 @@
         document.getElementById('print-area').innerHTML = '';
     }
 
+    // ==========================================
+    // 送出線上訂單 ＋ 複製 LINE 摘要
+    // ==========================================
+    function copyOrderSummaryToLine(receipt) {
+        const lines = [
+            `📦 鍠嘉文化（有誠意書坊）線上訂購回報`,
+            `訂單編號：${receipt.orderId}`,
+            `客戶名稱：${receipt.company}`,
+            `聯絡人：${receipt.contact}（${receipt.phone}）`,
+            `訂購總數：${receipt.totals.totalQty} 本`,
+            `應付總額：${fmtMoney(receipt.totals.finalTotal)}`,
+            `--- 書目明細 ---`,
+            ...receipt.totals.itemList.map(it => `・${it.publisher} ${it.grade} ${it.name} × ${it.qty}`)
+        ];
+        const text = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ 已複製訂單摘要，可直接貼到 LINE 傳給書坊！');
+            }).catch(() => fallbackCopy(text));
+        } else {
+            fallbackCopy(text);
+        }
+    }
+
+    function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            alert('✅ 已複製訂單摘要，可直接貼到 LINE 傳給書坊！');
+        } catch (e) {
+            alert('請手動複製訂單編號回報。');
+        }
+        document.body.removeChild(ta);
+    }
+
     async function submitOnlineOrder() {
         if (isSubmittingOrder) return;
 
@@ -1064,40 +1651,32 @@
         const note = document.getElementById('buyer-note').value.trim();
         const t = calculateCartTotals();
 
-        if (!company || !contact || !phone || !email) {
-            alert('請完整填寫「客戶名稱」、「聯絡人」、「連絡電話」與「Email」四項必填資料喔！');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-        }
-        if (!email.includes('@')) {
-            alert('請輸入正確的 Email 格式（例如 example@gmail.com），才能於日後查詢訂單與補印帳單喔！');
-            document.getElementById('cust-email').focus();
-            return;
-        }
         if (!t.itemList.length) {
             alert('您還沒有挑選任何書籍喔！');
             return;
         }
+        if (!company || !contact || !phone || !email) {
+            toggleCustCard(true);
+            alert('請先完整填寫「客戶名稱」、「聯絡人」、「連絡電話」與「Email」四項必填資料！');
+            document.getElementById('cust-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (!email.includes('@')) {
+            toggleCustCard(true);
+            alert('請輸入正確的 Email 格式（例如 example@gmail.com）！');
+            document.getElementById('cust-email').focus();
+            return;
+        }
 
-        if (!confirm(`確認送出訂購單？
-客戶名稱：${company}
-聯絡人：${contact}（${phone}）
-Email：${email}
-總本數：${t.totalQty} 本
-應付總金額：${fmtMoney(t.finalTotal)}`)) return;
+        if (!confirm(`確認送出訂購單？\n客戶名稱：${company}\n聯絡人：${contact}（${phone}）\nEmail：${email}\n總本數：${t.totalQty} 本\n應付總金額：${fmtMoney(t.finalTotal)}`)) return;
 
-        const itemsPayload = t.itemList.map(it => ({
-            sku: it.sku,
-            qty: it.qty
-        }));
-
+        const itemsPayload = t.itemList.map(it => ({ sku: it.sku, qty: it.qty }));
         const requestId = genRequestId();
         isSubmittingOrder = true;
-        const submitBtn = document.getElementById('order-submit-btn');
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.innerText = '傳送中...';
-        }
+        ['order-submit-btn', 'pc-submit-btn'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) { btn.disabled = true; btn.innerText = '傳送中...'; }
+        });
 
         showLoading('正在安全傳送您的訂單，請勿關閉視窗...');
         try {
@@ -1106,12 +1685,12 @@ Email：${email}
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({
                     action: 'submitOnlineOrder',
-                    requestId: requestId,
+                    requestId,
                     customerName: company,
                     contactPerson: contact,
-                    phone: phone,
-                    email: email,
-                    note: note,
+                    phone,
+                    email,
+                    note,
                     items: itemsPayload
                 })
             });
@@ -1128,18 +1707,15 @@ Email：${email}
             };
 
             const orderedSummary = t.itemList.map(it =>
-                `<li>${escapeHtml(it.publisher)} ${escapeHtml(it.grade)} ${escapeHtml(it.name)} × <strong>${it.qty}</strong>（單價 $${it.salePrice}，小計 $${it.finalSub.toLocaleString()}）</li>`
+                `<li>${escapeHtml(it.publisher)} ${escapeHtml(it.grade)} ${escapeHtml(it.name)} × <strong>${it.qty}</strong>（$${it.salePrice}，小計 $${it.finalSub.toLocaleString()}）</li>`
             ).join('');
 
             document.getElementById('success-modal-body').innerHTML = `
                 <div class="success-box">
-                    <div style="font-size:44px; margin-bottom:6px;">🎉</div>
+                    <div style="font-size:40px; margin-bottom:4px;">🎉</div>
                     <h3 style="margin:0 0 6px 0; color:#15803d;">感謝您的訂購！</h3>
-                    <p style="margin:0; font-size:14px; color:#475569;">您的訂單已傳送至鍠嘉文化（有誠意書坊），我們將盡快為您核對備書。</p>
+                    <p style="margin:0; font-size:13.5px; color:#475569;">您的訂單已傳送至鍠嘉文化（有誠意書坊），我們將盡快為您核對備書。</p>
                     <div class="order-id-pill">訂單編號：${escapeHtml(json.orderId)}</div>
-                    <p style="font-size:13px; color:#b45309; font-weight:600; margin:4px 0 10px 0;">
-                        💡 可點擊下方「列印 / 另存 PDF 留底訂購單」保存收據，或隨時以 Email + 連絡電話查詢補印！
-                    </p>
                 </div>
                 <div style="background:#f8fafc; padding:12px; border-radius:8px; font-size:13px; border:1px solid #e2e8f0; line-height:1.7;">
                     <strong>客戶名稱：</strong>${escapeHtml(company)} ｜ <strong>聯絡人：</strong>${escapeHtml(contact)} (${escapeHtml(phone)})<br>
@@ -1149,26 +1725,31 @@ Email：${email}
                 </div>
             `;
 
-            document.getElementById('success-print-btn').onclick = () => {
-                renderAndPrintCustomerReceipt(lastSubmittedReceipt);
-            };
+            document.getElementById('success-copy-btn').onclick = () => copyOrderSummaryToLine(lastSubmittedReceipt);
+            document.getElementById('success-print-btn').onclick = () => renderAndPrintCustomerReceipt(lastSubmittedReceipt);
 
             cart = {};
+            saveCartToStorage();
             document.getElementById('buyer-note').value = '';
+            renderTabs();
             renderBookList();
+            updateTotals();
             document.getElementById('success-modal').classList.add('show');
         } catch (err) {
             alert('訂單送出失敗，請稍後再試：' + err.message);
         } finally {
             isSubmittingOrder = false;
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerText = '確認送出訂單';
-            }
+            const b1 = document.getElementById('order-submit-btn');
+            if (b1) { b1.disabled = false; b1.innerText = '送出訂單'; }
+            const b2 = document.getElementById('pc-submit-btn');
+            if (b2) { b2.disabled = false; b2.innerText = '確認送出訂單'; }
             hideLoading();
         }
     }
 
+    // ==========================================
+    // Email + 電話查詢訂單與補印帳單
+    // ==========================================
     async function searchOrdersByEmail() {
         const email = document.getElementById('query-email-input').value.trim();
         const phone = document.getElementById('query-phone-input').value.trim();
@@ -1185,15 +1766,10 @@ Email：${email}
 
         showLoading('正在核對資料並查詢訂購紀錄...');
         try {
-            const qs = new URLSearchParams({
-                action: 'getOrdersByEmail',
-                email: email,
-                phone: phone
-            }).toString();
+            const qs = new URLSearchParams({ action: 'getOrdersByEmail', email, phone }).toString();
             const res = await fetch(`${API_URL}?${qs}`);
             const json = await res.json();
             if (!json.success) throw new Error(json.error || '查詢失敗');
-
             queriedOrders = json.data || [];
             renderQueriedOrders(email);
         } catch (err) {
@@ -1258,12 +1834,7 @@ Email：${email}
     async function fetchEnrichedOrderDetails(orderId) {
         const email = document.getElementById('query-email-input').value.trim();
         const phone = document.getElementById('query-phone-input').value.trim();
-        const qs = new URLSearchParams({
-            action: 'getOrderDetail',
-            orderId: orderId,
-            email: email,
-            phone: phone
-        }).toString();
+        const qs = new URLSearchParams({ action: 'getOrderDetail', orderId, email, phone }).toString();
         const res = await fetch(`${API_URL}?${qs}`);
         const json = await res.json();
         if (!json.success) throw new Error(json.error || '讀取明細失敗');
@@ -1307,13 +1878,30 @@ Email：${email}
             if (!totals.itemList.length) {
                 box.innerHTML = '<div style="color:#64748b; font-size:13px;">此訂單無書籍明細。</div>';
             } else {
-                let html = `<table class="cart-table"><thead><tr>
+                const cardsHtml = `<div class="mobile-detail-cards">` + totals.itemList.map(it => {
+                    const hasDisc = it.discount < 100;
+                    return `<div class="m-card">
+                        <div class="m-card-top">
+                            <div>
+                                <div class="m-card-title">${escapeHtml(it.name)}</div>
+                                <div class="m-card-sub">${escapeHtml(it.publisher)}・${escapeHtml(it.grade)} ${escapeHtml(it.subject)} ${hasDisc ? `(${escapeHtml(formatDiscLabel(it.discount))})` : ''}</div>
+                            </div>
+                            <div style="font-weight:800; color:#dc2626;">$${it.finalSub.toLocaleString()}</div>
+                        </div>
+                        <div class="m-card-bottom">
+                            <span>單價 $${it.salePrice}</span>
+                            <strong>數量 × ${it.qty}</strong>
+                        </div>
+                    </div>`;
+                }).join('') + `</div>`;
+
+                let tableHtml = `<div class="desktop-table-wrap"><table class="cart-table"><thead><tr>
                     <th>出版社</th><th>年級/科目</th><th>書名</th>
                     <th class="num">定價</th><th style="text-align:center;">折數</th><th class="num">單價</th><th style="text-align:center;">數量</th><th class="num">小計</th>
                 </tr></thead><tbody>`;
                 totals.itemList.forEach(it => {
                     const hasDisc = it.discount < 100;
-                    html += `<tr>
+                    tableHtml += `<tr>
                         <td>${escapeHtml(it.publisher)}</td>
                         <td>${escapeHtml(it.grade)} ${escapeHtml(it.subject)}</td>
                         <td><strong>${escapeHtml(it.name)}</strong></td>
@@ -1324,8 +1912,8 @@ Email：${email}
                         <td class="num" style="font-weight:700;">${it.price > 0 ? '$' + it.finalSub.toLocaleString() : '-'}</td>
                     </tr>`;
                 });
-                html += '</tbody></table>';
-                box.innerHTML = html;
+                tableHtml += '</tbody></table></div>';
+                box.innerHTML = cardsHtml + tableHtml;
             }
             box.classList.remove('hidden');
         } catch (err) {
