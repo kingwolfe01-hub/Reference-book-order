@@ -519,6 +519,28 @@
             font-weight: 700; color: var(--navy); font-size: 14px; user-select: none;
         }
         .manual-catalog-toggle-bar:hover { background: #e2e8f0; }
+
+        /* Disabled 按鈕統一視覺與手機表格防溢出 */
+        button:disabled, .btn-primary:disabled, .btn-outline:disabled, .btn-sm:disabled, .qty-btn:disabled {
+            opacity: 0.45 !important;
+            cursor: not-allowed !important;
+            filter: grayscale(35%);
+        }
+        .table-wrap {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            max-width: 100%;
+        }
+        @media (max-width: 767px) {
+            table.data-table th, table.data-table td {
+                padding: 7px 6px;
+                font-size: 12px;
+            }
+            .pay-pill {
+                padding: 4px 8px;
+                font-size: 11.5px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -577,28 +599,28 @@
             <div class="kpi-grid">
                 <div class="kpi-card">
                     <div class="kpi-label">待處理 / 已叫貨 / 已到貨</div>
-                    <div class="kpi-val warn" id="kpi-pending">0 / 0 / 0</div>
-                    <div class="kpi-sub" id="kpi-pending-amt">進行中訂單：$0</div>
+                    <div class="kpi-val warn" id="kpi-pending">載入中...</div>
+                    <div class="kpi-sub" id="kpi-pending-amt">正在同步資料...</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">銷貨單 (SO) 累計營收</div>
-                    <div class="kpi-val" id="kpi-so">$0</div>
-                    <div class="kpi-sub" id="kpi-so-amt">0 筆銷貨單</div>
+                    <div class="kpi-val" id="kpi-so">載入中...</div>
+                    <div class="kpi-sub" id="kpi-so-amt">同步中...</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">進貨單 (PO) 累計成本</div>
-                    <div class="kpi-val" id="kpi-po">$0</div>
-                    <div class="kpi-sub" id="kpi-po-amt">0 筆進貨單</div>
+                    <div class="kpi-val" id="kpi-po">載入中...</div>
+                    <div class="kpi-sub" id="kpi-po-amt">同步中...</div>
                 </div>
                 <div class="kpi-card" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7); border-color:#86efac;">
                     <div class="kpi-label" style="color:#166534;">銷貨預估毛利（毛利率）</div>
-                    <div class="kpi-val success" id="kpi-profit">$0</div>
-                    <div class="kpi-sub" id="kpi-profit-rate" style="color:#15803d;">毛利率 0%</div>
+                    <div class="kpi-val success" id="kpi-profit">載入中...</div>
+                    <div class="kpi-sub" id="kpi-profit-rate" style="color:#15803d;">同步中...</div>
                 </div>
                 <div class="kpi-card" style="background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:#fcd34d;">
                     <div class="kpi-label" style="color:#92400e;">未收款應收帳款</div>
-                    <div class="kpi-val warn" id="kpi-unpaid">$0</div>
-                    <div class="kpi-sub" id="kpi-unpaid-cnt" style="color:#b45309;">0 筆待收款</div>
+                    <div class="kpi-val warn" id="kpi-unpaid">載入中...</div>
+                    <div class="kpi-sub" id="kpi-unpaid-cnt" style="color:#b45309;">同步中...</div>
                 </div>
             </div>
 
@@ -628,10 +650,15 @@
                         <select id="ord-status-filter" onchange="renderOrders()">
                             <option value="">全部狀態</option>
                             <option value="待處理">待處理</option>
-                            <option value="已叫貨">已叫貨</option>
-                            <option value="已到貨">已到貨（待取書）</option>
+                            <option value="已轉進貨">已轉進貨</option>
+                            <option value="未到貨">未到貨 (PO)</option>
+                            <option value="部分到貨">部分到貨 (PO)</option>
+                            <option value="已到貨">已到貨</option>
+                            <option value="已轉銷貨">已轉銷貨</option>
+                            <option value="待出貨">待出貨 (SO)</option>
                             <option value="已出貨">已出貨</option>
-                            <option value="正常">正常</option>
+                            <option value="已開票">已開票</option>
+                            <option value="已收款">已收款</option>
                             <option value="作廢">作廢 / 已取消</option>
                         </select>
                     </div>
@@ -664,7 +691,7 @@
                                 <th class="center">操作</th>
                             </tr>
                         </thead>
-                        <tbody id="orders-tbody"></tbody>
+                        <tbody id="orders-tbody"><tr><td colspan="11" class="center" style="padding:24px;color:#64748b;">⏳ 正在同步最新單據資料...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -681,7 +708,7 @@
 
             <div id="mode-banner" class="mode-banner mode-sale">
                 <span id="mode-title">📤 銷貨出貨模式</span>
-                <button class="btn-sm" onclick="clearCart()">🗑️ 清空本單數量</button>
+                <button class="btn-sm" id="btn-clear-cart-top" onclick="clearCart()" disabled>🗑️ 清空本單數量</button>
             </div>
 
             <div class="card">
@@ -699,7 +726,7 @@
                             <span id="target-label">訂購人姓名 / 學校單位 *</span>
                             <span id="target-pub-suggest"></span>
                         </label>
-                        <input type="text" id="target-name" placeholder="請輸入學校、老師或客戶名稱" oninput="updatePubSuggestUI()">
+                        <input type="text" id="target-name" placeholder="請輸入學校、老師或客戶名稱" oninput="updatePubSuggestUI(); updateTradeActionButtons()">
                     </div>
                     <div class="form-group">
                         <label>單據備註（選填）</label>
@@ -719,7 +746,7 @@
                         <span style="font-size:12.5px; font-weight:700; color:#334155; white-space:nowrap;">🏷️ 整單折數：</span>
                         <input type="number" id="bulk-disc-input" min="1" max="100" placeholder="60">
                         <span style="font-size:12px;">%</span>
-                        <button class="btn-sm" onclick="applyBulkDiscount()">套用已選</button>
+                        <button class="btn-sm" id="btn-apply-bulk-disc" onclick="applyBulkDiscount()" disabled>套用已選</button>
                         <button class="btn-sm" onclick="resetDefaultDiscounts()">預設</button>
                     </div>
                 </div>
@@ -756,7 +783,7 @@
                         <span class="badge badge-cat" id="live-scan-count-badge">0 項 / 0 本</span>
                     </div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button type="button" class="btn-sm" onclick="clearCart()">🗑️ 清空明細</button>
+                        <button type="button" class="btn-sm" id="btn-clear-cart-live" onclick="clearCart()" disabled>🗑️ 清空明細</button>
                     </div>
                 </div>
                 <div id="live-scan-body"></div>
@@ -830,8 +857,8 @@
                     </div>
                     <div id="ar-batch-actions" class="hidden" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                         <span style="font-size:12.5px; color:#475569;">已勾選 <strong id="ar-sel-cnt">0</strong> 筆（<strong id="ar-sel-amt" style="color:#dc2626;">$0</strong>）</span>
-                        <button class="btn-primary btn-success" style="padding:6px 12px; font-size:12.5px;" onclick="batchSettleSelectedOrders('已收款')">✅ 批次標記已收款</button>
-                        <button class="btn-sm" onclick="batchSettleSelectedOrders('未收款')">↩️ 改回未收款</button>
+                        <button class="btn-primary btn-success" id="btn-ar-batch-paid" style="padding:6px 12px; font-size:12.5px;" onclick="batchSettleSelectedOrders('已收款')" disabled>✅ 批次標記已收款</button>
+                        <button class="btn-sm" id="btn-ar-batch-unpaid" onclick="batchSettleSelectedOrders('未收款')" disabled>↩️ 改回未收款</button>
                     </div>
                 </div>
 
@@ -976,7 +1003,7 @@
                 原價 <span id="total-orig">$0</span> ｜
                 折後總額 <span class="amt-hl" id="total-final">$0</span>
             </div>
-            <button class="btn-outline" onclick="openCartModal()">🛒 檢視/調折數</button>
+            <button class="btn-outline" id="btn-open-cart-modal" onclick="openCartModal()" disabled>🛒 檢視/調折數</button>
         </div>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <select id="trade-print-format" class="print-fmt-select" title="選擇列印格式">
@@ -990,7 +1017,7 @@
             <label style="font-size:12.5px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:4px; color:#475569;">
                 <input type="checkbox" id="hide-price-print-check"> 隱藏金額
             </label>
-            <button class="btn-primary" id="submit-order-btn" onclick="submitCurrentOrder()">送出銷貨單</button>
+            <button class="btn-primary" id="submit-order-btn" onclick="submitCurrentOrder()" disabled>送出銷貨單</button>
         </div>
     </div>
 </div>
@@ -1031,6 +1058,22 @@
                 <button class="btn-sm" id="cam-restart-btn" style="display:none; background:#eff6ff; border-color:#3b82f6; color:#1d4ed8;" onclick="startQuaggaLive()">🔄 重啟即時鏡頭</button>
             </div>
             <button class="btn-sm" onclick="closeCameraScanner()">關閉鏡頭</button>
+        </div>
+    </div>
+</div>
+
+<!-- 進貨單到貨入庫 Modal（支援分批入庫） -->
+<div class="modal-overlay" id="receive-po-modal">
+    <div class="modal-box" style="max-width:780px;">
+        <div class="modal-header" style="background:#0d9488;">
+            <span id="recv-po-title">📦 進貨單到貨入庫（分批點收）</span>
+            <button class="modal-close" onclick="closeModal('receive-po-modal')">&times;</button>
+        </div>
+        <div class="modal-body" id="recv-po-body"></div>
+        <div class="modal-footer">
+            <input type="text" id="recv-po-note" placeholder="入庫備註（選填，例：第一批到書）" style="flex:1; min-width:160px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+            <button class="btn-sm" onclick="closeModal('receive-po-modal')">取消</button>
+            <button class="btn-primary btn-success" id="btn-confirm-recv-po" style="padding:8px 18px;" onclick="submitReceivePO()">✅ 確認入庫並加庫存</button>
         </div>
     </div>
 </div>
@@ -1121,8 +1164,8 @@
         </div>
         <div class="modal-footer">
             <button class="btn-sm" onclick="closeModal('statement-modal')">關閉</button>
-            <button class="btn-outline" onclick="exportStatementExcel()">📥 匯出對帳單 Excel (.xls)</button>
-            <button class="btn-primary" style="padding:8px 16px;" onclick="printCustomerStatement()">🖨️ 列印 / 另存 PDF 對帳單</button>
+            <button class="btn-outline" id="btn-stmt-export" onclick="exportStatementExcel()" disabled>📥 匯出對帳單 Excel (.xls)</button>
+            <button class="btn-primary" id="btn-stmt-print" style="padding:8px 16px;" onclick="printCustomerStatement()" disabled>🖨️ 列印 / 另存 PDF 對帳單</button>
         </div>
     </div>
 </div>
@@ -1219,7 +1262,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn-sm" onclick="closeModal('invoice-modal')">關閉</button>
-            <button class="btn-primary" style="background:#0f766e; padding:9px 18px;" onclick="exportInvoiceBatchExcel()">📥 下載發票批次匯入 Excel (.xls)</button>
+            <button class="btn-primary" id="btn-inv-export" style="background:#0f766e; padding:9px 18px;" onclick="exportInvoiceBatchExcel()" disabled>📥 下載發票批次匯入 Excel (.xls)</button>
         </div>
     </div>
 </div>
@@ -1235,11 +1278,11 @@
             <div class="form-grid">
                 <div class="form-group">
                     <label>出版社 *</label>
-                    <input type="text" id="nb-publisher" placeholder="例：康軒、翰林、南一、明霖">
+                    <input type="text" id="nb-publisher" oninput="updateAddBookBtnState()" placeholder="例：康軒、翰林、南一、明霖">
                 </div>
                 <div class="form-group">
                     <label>適用版本 *</label>
-                    <input type="text" id="nb-version" placeholder="例：康軒版、翰林版、南一版">
+                    <input type="text" id="nb-version" oninput="updateAddBookBtnState()" placeholder="例：康軒版、翰林版、南一版">
                 </div>
             </div>
             <div class="form-grid">
@@ -1256,13 +1299,13 @@
                 </div>
                 <div class="form-group">
                     <label>科目 *</label>
-                    <input type="text" id="nb-subject" placeholder="例：國語、數學、生活、自然、社會、英語">
+                    <input type="text" id="nb-subject" oninput="updateAddBookBtnState()" placeholder="例：國語、數學、生活、自然、社會、英語">
                 </div>
             </div>
             <div class="form-grid">
                 <div class="form-group">
                     <label>商品類別 *</label>
-                    <input type="text" id="nb-category" placeholder="例：自修、評量、測驗卷、講義、練習簿">
+                    <input type="text" id="nb-category" oninput="updateAddBookBtnState()" placeholder="例：自修、評量、測驗卷、講義、練習簿">
                 </div>
                 <div class="form-group">
                     <label>版本對象</label>
@@ -1274,7 +1317,7 @@
             </div>
             <div class="form-group" style="margin-bottom:10px;">
                 <label>完整書名 *</label>
-                <input type="text" id="nb-name" placeholder="例：國語1下學習自修">
+                <input type="text" id="nb-name" oninput="updateAddBookBtnState()" placeholder="例：國語1下學習自修">
             </div>
             <div class="form-grid">
                 <div class="form-group">
@@ -1306,7 +1349,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn-sm" onclick="closeModal('add-book-modal')">取消</button>
-            <button class="btn-primary btn-success" style="padding:8px 18px;" onclick="submitNewBook()">✅ 寫入商品主檔</button>
+            <button class="btn-primary btn-success" id="submit-new-book-btn" style="padding:8px 18px;" onclick="submitNewBook()" disabled>✅ 寫入商品主檔</button>
         </div>
     </div>
 </div>
@@ -1434,6 +1477,43 @@
         } catch(e) {}
     }
     function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+    function formatDateYMD(d) {
+        const dt = d || new Date();
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function updateTradeActionButtons() {
+        const target = (document.getElementById('target-name')?.value || '').trim();
+        const hasItems = Object.values(cart).some(q => q > 0);
+        const submitBtn = document.getElementById('submit-order-btn');
+        if (submitBtn) submitBtn.disabled = isSubmittingTrade || !target || !hasItems;
+        ['btn-clear-cart-top', 'btn-clear-cart-live', 'btn-apply-bulk-disc', 'btn-open-cart-modal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = !hasItems;
+        });
+    }
+
+    function updateAddBookBtnState() {
+        const reqIds = ['nb-publisher', 'nb-version', 'nb-subject', 'nb-category', 'nb-name'];
+        const allFilled = reqIds.every(id => (document.getElementById(id)?.value || '').trim().length > 0);
+        const btn = document.getElementById('submit-new-book-btn');
+        if (btn) btn.disabled = !allFilled;
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const openModals = Array.from(document.querySelectorAll('.modal-overlay.show'));
+            if (!openModals.length) return;
+            const topModal = openModals[openModals.length - 1];
+            if (topModal.id === 'camera-scanner-modal') closeCameraScanner();
+            else topModal.classList.remove('show');
+        }
+    });
+
     function fmtMoney(n) { return '$' + (Number(n) || 0).toLocaleString('zh-TW'); }
 
     function getFallbackDiscount(book) {
@@ -1684,7 +1764,7 @@
         } else {
             title.innerText = '↩️ 廠商退貨模式（套用進貨折數成本，建立退回出版社明細單）';
             label.innerText = '退回出版社 / 廠商 *';
-            input.placeholder = '例：康軒退書、良品季末退書';
+            input.placeholder = '例：康軒、南一、翰林、良品';
             submitBtn.innerText = '送出廠退單';
         }
         updatePubSuggestUI();
@@ -1692,6 +1772,7 @@
     }
 
     function cancelSourceConversion() {
+        if (!confirm('確定要取消本次轉單並清空已帶入的書目嗎？')) return;
         sourceOrder = null;
         sourceRemainingMap = {};
         cart = {};
@@ -1706,6 +1787,7 @@
     async function startConvertOrder(orderId, targetMode) {
         const order = ordersCache.find(o => o.orderId === orderId);
         if (!order) return;
+        if (!confirm(`確認要將線上訂單【${orderId}】（${order.targetName}）轉為「${targetMode}單」嗎？`)) return;
 
         showLoading(`正在讀取訂單 ${orderId} 明細與已轉單進度...`);
         try {
@@ -1889,7 +1971,7 @@
         }
 
         if (!list.length) {
-            container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">此分類目前沒有商品資料</div>';
+            container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b;">查無符合條件的商品資料</div>';
             return;
         }
 
@@ -1955,7 +2037,7 @@
                             <span>%</span>
                         </div>
                         <div class="qty-controls">
-                            <button class="qty-btn" onclick="changeQty('${safeSku}', -1)">-</button>
+                            <button type="button" class="qty-btn" onclick="changeQty('${safeSku}', -1)" ${qty <= 0 ? 'disabled' : ''}>-</button>
                             <input type="number" min="0" max="999" class="qty-input" value="${qty}" onchange="setQty('${safeSku}', this.value)">
                             <button class="qty-btn" onclick="changeQty('${safeSku}', 1)">+</button>
                         </div>
@@ -1969,7 +2051,9 @@
     }
 
     function setItemDiscount(sku, val) {
-        const num = Math.min(100, Math.max(1, parseInt(val, 10) || 100));
+        const raw = parseInt(val, 10);
+        if (raw < 0) showToast('⚠️ 折數不可為負數，已自動調整為 1%', true);
+        const num = Math.min(100, Math.max(1, isNaN(raw) ? 100 : raw));
         customDiscounts[sku] = num;
         renderBookList();
     }
@@ -1997,8 +2081,42 @@
         showToast('已恢復所有商品預設折數');
     }
 
+    function getMaxAllowedQty(sku) {
+        const b = skuMap[sku];
+        if (!b) return 999;
+        let maxQ = 999;
+        if (sourceOrder && sourceRemainingMap[sku]) {
+            maxQ = Math.min(maxQ, sourceRemainingMap[sku].orderedQty);
+        }
+        if (currentView === 'sale') {
+            if ((Number(b.price) || 0) <= 0) return 0;
+            maxQ = Math.min(maxQ, Math.max(0, Number(b.currentStock) || 0));
+        }
+        return maxQ;
+    }
+
     function changeQty(sku, delta) {
-        const next = Math.min(999, Math.max(0, (cart[sku] || 0) + delta));
+        const b = skuMap[sku];
+        const cur = cart[sku] || 0;
+        let next = cur + delta;
+        if (delta > 0 && currentView === 'sale' && b) {
+            if ((Number(b.price) || 0) <= 0) {
+                showToast(`❌「${b.name}」尚未定價，禁止轉銷貨`, true);
+                return;
+            }
+            const maxQ = getMaxAllowedQty(sku);
+            if (next > maxQ) {
+                showToast(`⚠️ 銷貨數量不可超過庫存或原訂單上限（上限 ${maxQ} 本）`, true);
+                next = maxQ;
+            }
+        } else if (delta > 0 && sourceOrder && sourceRemainingMap[sku]) {
+            const maxQ = sourceRemainingMap[sku].orderedQty;
+            if (next > maxQ) {
+                showToast(`⚠️ 轉單數量不可超過原訂單數量（${maxQ} 本）`, true);
+                next = maxQ;
+            }
+        }
+        next = Math.min(999, Math.max(0, next));
         if (next === 0) {
             delete cart[sku];
             scanOrder = scanOrder.filter(k => k !== sku);
@@ -2010,12 +2128,35 @@
         renderBookList();
     }
     function setQty(sku, val) {
-        let num = parseInt(val, 10) || 0;
+        const b = skuMap[sku];
+        let num = parseInt(val, 10);
+        if (isNaN(num)) num = 0;
+        if (num < 0) {
+            showToast('⚠️ 數量不可為負數，已自動歸零', true);
+            num = 0;
+        }
+        if (num > 0 && currentView === 'sale' && b) {
+            if ((Number(b.price) || 0) <= 0) {
+                showToast(`❌「${b.name}」尚未定價，禁止轉銷貨`, true);
+                num = 0;
+            } else {
+                const maxQ = getMaxAllowedQty(sku);
+                if (num > maxQ) {
+                    showToast(`⚠️ 銷貨數量不可超過庫存或原訂單上限（已調整為 ${maxQ} 本）`, true);
+                    num = maxQ;
+                }
+            }
+        } else if (num > 0 && sourceOrder && sourceRemainingMap[sku]) {
+            const maxQ = sourceRemainingMap[sku].orderedQty;
+            if (num > maxQ) {
+                showToast(`⚠️ 轉單數量不可超過原訂單數量（已調整為 ${maxQ} 本）`, true);
+                num = maxQ;
+            }
+        }
         if (num > 999) {
             alert('單品項單次數量上限為 999 本');
             num = 999;
         }
-        num = Math.max(0, num);
         if (num === 0) {
             delete cart[sku];
             scanOrder = scanOrder.filter(k => k !== sku);
@@ -2026,7 +2167,13 @@
         renderTabs();
         renderBookList();
     }
+    function removeCartItemWithConfirm(sku) {
+        const b = skuMap[sku];
+        if (!confirm(`確定要移除「${b ? b.name : sku}」嗎？`)) return;
+        setQty(sku, 0);
+    }
     function clearCart() {
+        if (Object.keys(cart).length && !confirm('確定要清空本單所有已選書目嗎？')) return;
         cart = {};
         customDiscounts = {};
         scanOrder = [];
@@ -2069,6 +2216,7 @@
         renderLiveScanTable(t);
         const undoBtn = document.getElementById('scan-undo-btn');
         if (undoBtn) undoBtn.disabled = (scanHistory.length === 0);
+        updateTradeActionButtons();
     }
 
     function toggleManualCatalog() {
@@ -2210,7 +2358,7 @@
                     <button type="button" class="qty-btn" style="display:inline-flex; width:28px; height:28px; font-size:15px;" onclick="changeQty('${safeSku}', 1)">+</button>
                 </td>
                 <td class="num" style="font-weight:800; color:#1e3a5f;">${b.finalSub > 0 ? '$' + b.finalSub.toLocaleString() : '-'}</td>
-                <td class="center"><button type="button" class="btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="setQty('${safeSku}', 0)" title="移除此品項">✕</button></td>
+                <td class="center"><button type="button" class="btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="removeCartItemWithConfirm('${safeSku}')" title="移除此品項">✕</button></td>
             </tr>`;
         });
 
@@ -2229,7 +2377,13 @@
         const input = document.getElementById('barcode-input');
         const raw = (typeof scannedCode === 'string' && scannedCode.length > 0) ? scannedCode : input.value;
         const code = String(raw || '').trim().replace(/-/g, '');
-        if (!code) return null;
+        if (!code) {
+            if (!scannedCode) {
+                showToast('⚠️ 請輸入或刷入條碼', true);
+                input.focus();
+            }
+            return null;
+        }
 
         const unknownBar = document.getElementById('unknown-barcode-bar');
         const book = findBookByBarcode(code);
@@ -2241,7 +2395,10 @@
                 document.getElementById('unknown-barcode-add-btn').onclick = () => openAddBookModalWithBarcode(code);
                 unknownBar.classList.remove('hidden');
             }
-            if (!scannedCode) input.select();
+            if (!scannedCode) {
+                input.value = '';
+                input.focus();
+            }
             return { found: false, code };
         }
 
@@ -2283,6 +2440,7 @@
         document.getElementById('nb-name').value = '';
         document.getElementById('nb-barcode').value = code || '';
         document.getElementById('add-book-modal').classList.add('show');
+        updateAddBookBtnState();
         document.getElementById('nb-publisher').focus();
     }
 
@@ -2715,7 +2873,7 @@
             const isVoid = (o.status === '作廢' || o.status === '已取消');
             if (o.type === '線上訂單' && !isVoid) {
                 if (o.status === '待處理') { pendingCnt++; activeWebAmt += amt; }
-                else if (o.status === '已叫貨') { orderedCnt++; activeWebAmt += amt; }
+                else if (o.status === '已轉進貨' || o.status === '已叫貨') { orderedCnt++; activeWebAmt += amt; }
                 else if (o.status === '已到貨') { arrivedCnt++; activeWebAmt += amt; }
             }
             if (o.type === '進貨' && !isVoid) { poCnt++; poAmt += amt; }
@@ -2724,15 +2882,13 @@
                 soAmt += amt;
                 soProfit += (Number(o.estProfit) || 0);
             }
-            if ((o.type === '銷貨' || (o.type === '線上訂單' && o.status === '已出貨')) && !isVoid) {
-                if ((o.paymentStatus || '未收款') === '未收款') {
-                    unpaidCnt++;
-                    unpaidAmt += amt;
-                }
-            } else if (o.type === '客退' && !isVoid) {
-                if ((o.paymentStatus || '未收款') !== '已收款') {
-                    unpaidAmt -= amt;
-                }
+        });
+
+        // 與應收帳款頁完全統一口徑：僅「已出貨 / 已開票」銷貨單（及客退）計入未收款應收
+        getArEligibleOrders().forEach(o => {
+            if ((o.paymentStatus || '未收款') !== '已收款') {
+                unpaidAmt += getArSignedAmount(o);
+                if (o.type !== '客退') unpaidCnt++;
             }
         });
 
@@ -2767,55 +2923,70 @@
 
         const tbody = document.getElementById('orders-tbody');
         if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="11" class="center" style="padding:24px;color:#64748b;">尚無符合條件的單據紀錄</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" class="center" style="padding:24px;color:#64748b;">查無符合條件的單據資料</td></tr>';
             return;
         }
 
         tbody.innerHTML = list.map(o => {
             const isVoid = (o.status === '作廢' || o.status === '已取消');
             const isWeb = (o.type === '線上訂單');
+            const isPO = (o.type === '進貨');
+            const isSO = (o.type === '銷貨');
             const isPending = (o.status === '待處理');
-            const isOrdered = (o.status === '已叫貨');
+            const isOrdered = (o.status === '已轉進貨' || o.status === '已叫貨');
             const isArrived = (o.status === '已到貨');
 
-            let statusHtml = `<span class="${isVoid ? '' : 'status-ok'}">${o.status}</span>`;
-            if (isPending) statusHtml = `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d;">待處理</span>`;
-            else if (isOrdered) statusHtml = `<span class="badge" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">已叫貨</span>`;
+            let statusHtml = `<span class="${isVoid ? '' : 'status-ok'}">${escapeHtml(o.status)}</span>`;
+            if (isPending || o.status === '未到貨') statusHtml = `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d;">${escapeHtml(o.status)}</span>`;
+            else if (isOrdered || o.status === '部分到貨' || o.status === '待出貨' || o.status === '已轉銷貨') statusHtml = `<span class="badge" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">${escapeHtml(o.status)}</span>`;
             else if (isArrived) statusHtml = `<span class="badge" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4;">📦 已到貨</span>`;
-            else if (o.status === '已出貨') statusHtml = `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">已出貨</span>`;
+            else if (o.status === '已出貨') statusHtml = `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">🚚 已出貨</span>`;
+            else if (o.status === '已開票') statusHtml = `<span class="badge" style="background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc;">🧾 已開票</span>`;
+            else if (o.status === '已收款') statusHtml = `<span class="badge" style="background:#bbf7d0; color:#166534; border:1px solid #4ade80;">💰 已收款</span>`;
 
             let typeStyle = '';
-            if (o.type === '線上訂單') typeStyle = 'background:#eff6ff; color:#1d4ed8;';
-            else if (o.type === '進貨') typeStyle = 'background:#f0fdf4; color:#15803d;';
-            else if (o.type === '銷貨') typeStyle = 'background:#eef2f7; color:#1e3a5f;';
+            if (isWeb) typeStyle = 'background:#eff6ff; color:#1d4ed8;';
+            else if (isPO) typeStyle = 'background:#f0fdf4; color:#15803d;';
+            else if (isSO) typeStyle = 'background:#eef2f7; color:#1e3a5f;';
 
             const rowBg = isPending ? 'background:#fffbeb;' : (isArrived ? 'background:#f0fdfa;' : (isOrdered ? 'background:#f8fafc;' : ''));
 
-            // 收付款狀態標籤（點擊可一鍵切換 已收款/未收款 或 已付款/未付款）
+            // 收付款狀態標籤（僅已出貨/已開票/已收款銷貨單、進貨單、客退單可操作收付款）
             let payHtml = '<span style="color:#94a3b8;">-</span>';
-            if (!isVoid && ['線上訂單', '銷貨', '進貨', '客退'].includes(o.type)) {
-                const defaultPay = (o.type === '進貨') ? '未付款' : '未收款';
+            const canTogglePay = !isVoid && (
+                (isSO && ['已出貨', '已開票', '已收款', '正常'].includes(o.status)) ||
+                isPO || o.type === '客退'
+            );
+            if (canTogglePay) {
+                const defaultPay = isPO ? '未付款' : '未收款';
                 const curPay = o.paymentStatus || defaultPay;
                 const isDone = (curPay === '已收款' || curPay === '已付款');
-                payHtml = `<span class="pay-pill ${isDone ? 'pay-paid' : 'pay-unpaid'}" onclick="togglePaymentStatus('${o.orderId}', '${curPay}')" title="點擊切換收付款狀態">${curPay}</span>`;
+                payHtml = `<button type="button" class="pay-pill ${isDone ? 'pay-paid' : 'pay-unpaid'}" onclick="togglePaymentStatus('${o.orderId}', '${curPay}')" title="點擊切換收付款狀態">${curPay}</button>`;
             }
 
+            // 嚴格單向流程按鈕（每步僅顯示下一個合法動作，不可跳步、不可重複轉單）
             let actionsHtml = '';
-            if (isWeb && !isVoid) {
-                if (isPending) {
-                    actionsHtml += `<button class="btn-sm btn-po" onclick="startConvertOrder('${o.orderId}', '進貨')">📥 轉進貨</button> `;
-                } else if (isOrdered || isArrived) {
-                    actionsHtml += `<button class="btn-sm btn-po" onclick="startConvertOrder('${o.orderId}', '進貨')" title="部分品項缺貨或漏叫時可再次發起補叫">📥 補叫進貨</button> `;
-                }
-                if (isOrdered) {
-                    actionsHtml += `<button class="btn-sm btn-arrived" onclick="markOrderArrived('${o.orderId}')" title="出版社書已到店，通知客戶取書">📦 標記到貨</button> `;
-                }
-                if (isPending || isOrdered || isArrived) {
-                    actionsHtml += `<button class="btn-sm btn-so" onclick="startConvertOrder('${o.orderId}', '銷貨')">📤 轉銷貨</button> `;
+            if (!isVoid) {
+                if (isWeb) {
+                    if (isPending) {
+                        actionsHtml += `<button class="btn-sm btn-po" onclick="startConvertOrder('${o.orderId}', '進貨')">📥 轉進貨</button> `;
+                    } else if (isArrived) {
+                        actionsHtml += `<button class="btn-sm btn-so" onclick="startConvertOrder('${o.orderId}', '銷貨')">📤 轉銷貨</button> `;
+                    }
+                } else if (isPO) {
+                    if (o.status === '未到貨' || o.status === '部分到貨' || o.status === '正常') {
+                        actionsHtml += `<button class="btn-sm btn-arrived" onclick="openReceivePOModal('${o.orderId}')">📦 到貨入庫</button> `;
+                    }
+                } else if (isSO) {
+                    if (o.status === '待出貨') {
+                        actionsHtml += `<button class="btn-sm btn-so" onclick="confirmShipment('${o.orderId}')">🚚 確認出貨</button> `;
+                    } else if (o.status === '已開票') {
+                        actionsHtml += `<button class="btn-sm" style="color:#b91c1c; border-color:#fca5a5;" onclick="voidInvoiceOrder('${o.orderId}')">🚫 作廢發票</button> `;
+                    }
                 }
             }
             actionsHtml += `<button class="btn-sm" onclick="viewOrderDetail('${o.orderId}')">明細/補印</button> `;
-            if (!isVoid) actionsHtml += `<button class="btn-danger" onclick="voidOrder('${o.orderId}')">${isPending ? '取消' : '作廢'}</button>`;
+            if (!isVoid && o.status !== '已收款') actionsHtml += `<button class="btn-danger" onclick="voidOrder('${o.orderId}')">${isPending ? '取消' : '作廢'}</button>`;
 
             const origAmt = Number(o.origTotal) || 0;
             const finalAmt = Number(o.finalTotal) || 0;
@@ -2834,6 +3005,129 @@
                 <td class="center" style="white-space:nowrap;">${actionsHtml}</td>
             </tr>`;
         }).join('');
+    }
+
+
+    let activeReceivePO = null;
+
+    async function openReceivePOModal(orderId) {
+        showLoading(`正在讀取進貨單 ${orderId} 明細...`);
+        try {
+            const details = await apiGet({ action: 'getOrderDetail', orderId });
+            if (!details.length) { alert('此進貨單無明細'); return; }
+            activeReceivePO = { orderId, details };
+            document.getElementById('recv-po-title').innerText = `📦 進貨單到貨入庫：${orderId}`;
+            document.getElementById('recv-po-note').value = '';
+
+            let html = `<table class="data-table"><thead><tr>
+                <th>出版社 / 年級</th><th>書名</th><th class="num">訂購數</th><th class="num">已入庫</th><th class="num">未到數</th><th class="center">本次實到入庫</th>
+            </tr></thead><tbody>`;
+            details.forEach((d, idx) => {
+                const ordQty = Number(d.qty) || 0;
+                const prevRecv = Number(d.receivedQty) || 0;
+                const rem = Math.max(0, ordQty - prevRecv);
+                html += `<tr>
+                    <td>${escapeHtml(d.publisher)}<br><small style="color:#64748b;">${escapeHtml(d.grade)} ${escapeHtml(d.subject)}</small></td>
+                    <td><strong>${escapeHtml(d.name)}</strong></td>
+                    <td class="num">${ordQty}</td>
+                    <td class="num" style="color:#15803d;">${prevRecv}</td>
+                    <td class="num" style="color:${rem > 0 ? '#dc2626' : '#64748b'}; font-weight:700;">${rem}</td>
+                    <td class="center">
+                        <input type="number" min="0" max="${rem}" value="${rem}" data-recv-idx="${idx}" ${rem === 0 ? 'disabled' : ''}
+                            style="width:64px; text-align:center; padding:4px; border:1px solid #0d9488; border-radius:6px; font-weight:800;"
+                            oninput="validateReceivePOInputs()">
+                    </td>
+                </tr>`;
+            });
+            html += `</tbody></table>`;
+            document.getElementById('recv-po-body').innerHTML = html;
+            validateReceivePOInputs();
+            document.getElementById('receive-po-modal').classList.add('show');
+        } catch (err) {
+            alert('讀取進貨單明細失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function validateReceivePOInputs() {
+        let sum = 0;
+        document.querySelectorAll('#recv-po-body input[data-recv-idx]').forEach(inp => {
+            const max = Number(inp.max) || 0;
+            let v = parseInt(inp.value, 10);
+            if (isNaN(v) || v < 0) v = 0;
+            if (v > max) { v = max; inp.value = max; }
+            sum += v;
+        });
+        const btn = document.getElementById('btn-confirm-recv-po');
+        if (btn) btn.disabled = (sum <= 0);
+    }
+
+    async function submitReceivePO() {
+        if (!activeReceivePO) return;
+        const receivedItems = [];
+        let totalAdd = 0;
+        document.querySelectorAll('#recv-po-body input[data-recv-idx]').forEach(inp => {
+            const idx = Number(inp.dataset.recvIdx);
+            const q = parseInt(inp.value, 10) || 0;
+            if (q > 0) {
+                receivedItems.push({ sku: activeReceivePO.details[idx].sku, receiveQty: q });
+                totalAdd += q;
+            }
+        });
+        if (totalAdd <= 0) return;
+        if (!confirm(`確認為進貨單【${activeReceivePO.orderId}】入庫 ${totalAdd} 本並同步累加庫存嗎？`)) return;
+
+        showLoading('正在執行到貨入庫並更新庫存...');
+        try {
+            const note = document.getElementById('recv-po-note').value.trim();
+            const res = await apiPost({
+                action: 'receivePurchaseOrder',
+                orderId: activeReceivePO.orderId,
+                receivedItems,
+                note
+            });
+            closeModal('receive-po-modal');
+            await refreshAll(false);
+            showToast(`✅ 進貨單 ${activeReceivePO.orderId} 已入庫 +${res.receivedQty} 本（狀態：${res.status}）`);
+        } catch (err) {
+            alert('到貨入庫失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function confirmShipment(orderId) {
+        if (!confirm(`確認將銷貨單【${orderId}】正式出貨並扣減庫存嗎？
+（出貨後將可開立發票並計入應收帳款）`)) return;
+        showLoading('正在確認出貨並扣減庫存...');
+        try {
+            await apiPost({ action: 'confirmShipment', orderId });
+            await refreshAll(false);
+            showToast(`🚚 銷貨單 ${orderId} 已確認出貨並扣減庫存！`);
+        } catch (err) {
+            alert('確認出貨失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function voidInvoiceOrder(orderId) {
+        const reason = prompt(`確定要作廢單據【${orderId}】的發票嗎？
+（作廢後將保留紀錄並退回「已出貨」狀態以便重開）
+
+請輸入作廢原因：`, '統編或金額異動重開');
+        if (reason === null) return;
+        showLoading('正在作廢發票並保留紀錄...');
+        try {
+            await apiPost({ action: 'voidInvoice', orderId, reason });
+            await refreshAll(false);
+            showToast(`🚫 單據 ${orderId} 發票已作廢並留存紀錄`);
+        } catch (err) {
+            alert('作廢發票失敗：' + err.message);
+        } finally {
+            hideLoading();
+        }
     }
 
     async function markOrderArrived(orderId) {
@@ -2857,6 +3151,8 @@
         else if (currentStatus === '已收款') nextStatus = '未收款';
         else if (currentStatus === '未付款') nextStatus = '已付款';
         else if (currentStatus === '已付款') nextStatus = '未付款';
+
+        if (!confirm(`確認將單據【${orderId}】的收付款狀態由「${currentStatus}」改為「${nextStatus}」嗎？`)) return;
 
         showLoading(`正在更新收付款狀態為「${nextStatus}」...`);
         try {
@@ -3299,7 +3595,12 @@
                 purchasePrice: Number(orig.purchasePrice) || 0
             };
         }
-        let num = Number(rawVal) || 0;
+        let num = Number(rawVal);
+        if (isNaN(num)) num = 0;
+        if (num < 0) {
+            showToast('⚠️ 數值不可為負數，已自動歸零', true);
+            num = 0;
+        }
         if (field === 'price' || field === 'purchasePrice') {
             num = Math.min(9999, Math.max(0, Math.round(num)));
         } else if (field === 'discount' || field === 'purchaseDiscount') {
@@ -3396,6 +3697,7 @@
         document.getElementById('nb-name').value = '';
         document.getElementById('nb-barcode').value = '';
         document.getElementById('add-book-modal').classList.add('show');
+        updateAddBookBtnState();
     }
 
     async function submitNewBook() {
@@ -3569,12 +3871,11 @@
 
     async function openInvoiceExportModal() {
         const eligible = ordersCache.filter(o => {
-            const isVoid = (o.status === '作廢' || o.status === '已取消');
-            return !isVoid && (o.type === '銷貨' || o.type === '線上訂單');
+            return o.type === '銷貨' && o.status === '已出貨';
         });
 
         if (!eligible.length) {
-            alert('目前沒有可開立發票的銷貨單或線上訂單。');
+            alert('目前沒有狀態為「已出貨」且尚未開票的銷貨單。（須先完成確認出貨才可開立發票）');
             return;
         }
 
@@ -3800,6 +4101,8 @@
             `已勾選產生 ${built.invoiceCount} 張發票單號（共 ${built.exportRows.length} 筆明細列）｜ 免稅金額合計：$${built.totalTaxFree.toLocaleString()} ｜ 應稅金額合計：$${built.totalTaxable.toLocaleString()}`;
 
         const prevBody = document.getElementById('inv-preview-tbody');
+        const invBtn = document.getElementById('btn-inv-export');
+        if (invBtn) invBtn.disabled = (built.exportRows.length === 0);
         if (!built.exportRows.length) {
             prevBody.innerHTML = '<tr><td colspan="11" class="center" style="padding:18px; color:#64748b;">請先勾選上方單據以預覽發票匯出明細</td></tr>';
             return;
@@ -3877,6 +4180,13 @@
         a.click();
         document.body.removeChild(a);
         showToast(`✅ 已匯出「要匯入的發票資訊」（共 ${built.exportRows.length} 筆明細列）`);
+        const invoicedIds = invoiceCandidateRows.filter(c => c.checked && c.items.length > 0).map(c => c.order.orderId);
+        if (invoicedIds.length && confirm(`發票 Excel 已下載完成！\n是否立即將這 ${invoicedIds.length} 筆銷貨單標記為「已開票」？`)) {
+            apiPost({ action: 'markInvoiced', orderIds: invoicedIds, invoiceDate: (document.getElementById('inv-date').value || '').trim() })
+                .then(() => { closeModal('invoice-modal'); return refreshAll(false); })
+                .then(() => showToast(`🧾 已將 ${invoicedIds.length} 筆銷貨單推進為「已開票」`))
+                .catch(err => alert('回寫已開票狀態失敗：' + err.message));
+        }
     }
 
 
@@ -3890,7 +4200,10 @@
     function getArEligibleOrders() {
         return ordersCache.filter(o => {
             const isVoid = (o.status === '作廢' || o.status === '已取消');
-            return !isVoid && (o.type === '銷貨' || o.type === '線上訂單' || o.type === '客退');
+            if (isVoid) return false;
+            if (o.type === '銷貨' && ['已出貨', '已開票', '已收款', '正常'].includes(o.status)) return true;
+            if (o.type === '客退') return true;
+            return false;
         });
     }
 
@@ -4055,7 +4368,7 @@
                     <td class="num">${signedQty}</td>
                     <td class="num" style="color:${isReturn ? '#15803d' : '#dc2626'}; font-weight:700;">${fmtMoney(signedAmt)}</td>
                     <td style="font-size:12px; color:#475569;">${escapeHtml(o.note || '')}</td>
-                    <td class="center"><span class="pay-pill ${isPaid ? 'pay-paid' : 'pay-unpaid'}" onclick="togglePaymentStatus('${escapeHtml(o.orderId)}', '${curPay}')">${curPay}</span></td>
+                    <td class="center"><button type="button" class="pay-pill ${isPaid ? 'pay-paid' : 'pay-unpaid'}" onclick="togglePaymentStatus('${escapeHtml(o.orderId)}', '${curPay}')">${curPay}</button></td>
                 </tr>`;
             }).join('');
             updateArSelectedSummary();
@@ -4092,6 +4405,11 @@
         });
         document.getElementById('ar-sel-cnt').innerText = arSelectedOrderIds.size;
         document.getElementById('ar-sel-amt').innerText = fmtMoney(amt);
+        const noSel = (arSelectedOrderIds.size === 0);
+        const bPaid = document.getElementById('btn-ar-batch-paid');
+        const bUnpaid = document.getElementById('btn-ar-batch-unpaid');
+        if (bPaid) bPaid.disabled = noSel;
+        if (bUnpaid) bUnpaid.disabled = noSel;
     }
 
     async function batchSettleCustomer(customerName) {
@@ -4205,8 +4523,13 @@
         `;
 
         const tbody = document.getElementById('stmt-preview-tbody');
-        if (!d.orders.length) {
-            tbody.innerHTML = '<tr><td colspan="8" class="center" style="padding:20px; color:#64748b;">此篩選範圍內無符合的單據紀錄</td></tr>';
+        const stmtEmpty = (d.orders.length === 0);
+        const btnSE = document.getElementById('btn-stmt-export');
+        const btnSP = document.getElementById('btn-stmt-print');
+        if (btnSE) btnSE.disabled = stmtEmpty;
+        if (btnSP) btnSP.disabled = stmtEmpty;
+        if (stmtEmpty) {
+            tbody.innerHTML = '<tr><td colspan="8" class="center" style="padding:20px; color:#64748b;">查無符合條件的單據資料</td></tr>';
             return;
         }
         tbody.innerHTML = d.orders.map(o => {
@@ -4233,7 +4556,7 @@
             alert('目前沒有可列印的對帳單明細。');
             return;
         }
-        const todayStr = new Date().toLocaleDateString('zh-TW');
+        const todayStr = formatDateYMD(new Date());
         const rangeText = (d.startDate || d.endDate)
             ? `${d.startDate || '起初'} ～ ${d.endDate || '至今'}`
             : (d.scope === 'unpaid' ? '全部未收款單據' : '全部有效單據');

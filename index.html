@@ -1010,17 +1010,27 @@
         return ok;
     }
 
-    function isCustFormValid() {
+    function getMissingCustFields() {
+        const missing = [];
         const c = document.getElementById('cust-company').value.trim();
         const p = document.getElementById('cust-contact').value.trim();
         const ph = document.getElementById('cust-phone').value.trim();
         const em = document.getElementById('cust-email').value.trim();
-        return !!(c && p && isValidPhone(ph) && isValidEmail(em));
+        if (!c) missing.push('客戶名稱');
+        if (!p) missing.push('聯絡人');
+        if (!isValidPhone(ph)) missing.push(ph ? '連絡電話(至少4碼)' : '連絡電話');
+        if (!isValidEmail(em)) missing.push(em ? 'Email格式不正確' : 'Email');
+        return missing;
+    }
+
+    function isCustFormValid() {
+        return getMissingCustFields().length === 0;
     }
 
     function updateSubmitButtonsState() {
         const hasItems = Object.values(cart).some(q => q > 0);
-        const formOk = isCustFormValid();
+        const missing = getMissingCustFields();
+        const formOk = (missing.length === 0);
         const canSubmit = hasItems && formOk && !isSubmittingOrder;
 
         ['order-submit-btn', 'pc-submit-btn'].forEach(id => {
@@ -1038,7 +1048,7 @@
                 pcHint.innerText = '請先挑選書籍並填妥下方聯絡資料';
                 pcHint.style.display = 'block';
             } else if (!formOk) {
-                pcHint.innerText = '⚠️ 請填妥下方 4 項必填客戶聯絡資料即可送出';
+                pcHint.innerText = `⚠️ 尚缺：${missing.join('、')}`;
                 pcHint.style.display = 'block';
             } else {
                 pcHint.style.display = 'none';
@@ -1394,7 +1404,10 @@
         renderBookList();
     }
 
-    // 智慧模糊搜尋：支援空白分詞與跳字順序比對（例：「數學測驗」可命中「數學1下測驗卷」）
+    // 智慧模糊搜尋：支援中阿數字互通、年級學期拆解（例：「三下國語」➔ 三年級 + 下 + 國語）、空白分詞與跳字比對
+    const ZH_TO_NUM = { '一':'1', '二':'2', '三':'3', '四':'4', '五':'5', '六':'6' };
+    const NUM_TO_GRADE = { '1':'一年級', '2':'二年級', '3':'三年級', '4':'四年級', '5':'五年級', '6':'六年級' };
+
     function isSubsequence(needle, haystack) {
         let i = 0;
         for (let j = 0; j < haystack.length && i < needle.length; j++) {
@@ -1403,8 +1416,23 @@
         return i === needle.length;
     }
 
+    function expandSearchTokens(rawKw) {
+        let s = String(rawKw || '').trim().toLowerCase();
+        if (!s) return [];
+        // 將「三下國語」「3下國語」「三年級國語」等拆解出獨立條件詞
+        const extracted = [];
+        s = s.replace(/([一二三四五六1-6])(年級)?([上下])?/g, (m, gCh, yr, sem) => {
+            const num = ZH_TO_NUM[gCh] || gCh;
+            if (NUM_TO_GRADE[num]) extracted.push(NUM_TO_GRADE[num]);
+            if (sem) extracted.push(sem);
+            return ' ';
+        });
+        const rest = s.split(/\s+/).filter(Boolean);
+        return [...extracted, ...rest];
+    }
+
     function matchesSearchKeyword(book, rawKw) {
-        const tokens = String(rawKw || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const tokens = expandSearchTokens(rawKw);
         if (!tokens.length) return true;
         const fullText = `${book.publisher} ${book.grade} ${book.subject} ${book.name} ${book.category} ${book.version}`.toLowerCase();
         const compactText = fullText.replace(/\s+/g, '');
@@ -1610,7 +1638,8 @@
         if (t.totalQty === 0) {
             subEl.innerText = '尚未挑選書籍';
         } else if (!isCustFormValid()) {
-            subEl.innerHTML = `<span style="color:#b45309; font-weight:700; cursor:pointer; text-decoration:underline;" onclick="toggleCustCard(true); document.getElementById('cust-card').scrollIntoView({behavior:'smooth', block:'center'});">⚠️ 請先填妥客戶聯絡資料</span>`;
+            const miss = getMissingCustFields();
+            subEl.innerHTML = `<span style="color:#b45309; font-weight:700; cursor:pointer; text-decoration:underline;" onclick="toggleCustCard(true); document.getElementById('cust-card').scrollIntoView({behavior:'smooth', block:'center'});">⚠️ 尚缺：${escapeHtml(miss.join('、'))}</span>`;
         } else if (t.savedTotal > 0) {
             subEl.innerHTML = `原價 ${fmtMoney(t.origTotal)}・省 <strong style="color:#15803d;">${fmtMoney(t.savedTotal)}</strong>`;
         } else {

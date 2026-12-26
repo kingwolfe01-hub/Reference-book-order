@@ -98,6 +98,10 @@ function doPost(e) {
 
       if (action === 'submitOrder') result = handleSubmitOrder(payload);
       else if (action === 'voidOrder') result = handleVoidOrder(payload);
+      else if (action === 'receivePurchaseOrder') result = handleReceivePurchaseOrder(payload);
+      else if (action === 'confirmShipment') result = handleConfirmShipment(payload);
+      else if (action === 'markInvoiced') result = handleMarkInvoiced(payload);
+      else if (action === 'voidInvoice') result = handleVoidInvoice(payload);
       else if (action === 'markArrived') result = handleMarkArrived(payload);
       else if (action === 'updatePaymentStatus') result = handleUpdatePaymentStatus(payload);
       else if (action === 'batchUpdatePaymentStatus') result = handleBatchUpdatePaymentStatus(payload);
@@ -145,8 +149,8 @@ function reconcileOrderStatuses(orderSheet) {
   if (!orderSheet || orderSheet.getLastRow() <= 1) return;
   const values = orderSheet.getDataRange().getValues();
 
-  const poListMap = {};
-  const soMap = {};
+  const poMap = {}; // webId -> { id, status }
+  const soMap = {}; // webId -> { id, status, paymentStatus }
 
   for (let i = 1; i < values.length; i++) {
     const id = String(values[i][0] || '').trim();
@@ -154,6 +158,7 @@ function reconcileOrderStatuses(orderSheet) {
     const target = String(values[i][3] || '');
     const note = String(values[i][5] || '');
     const status = String(values[i][6] || '').trim();
+    const payStatus = String(values[i][12] || '').trim();
 
     if (status === '作廢' || status === '已取消') continue;
 
@@ -162,10 +167,11 @@ function reconcileOrderStatuses(orderSheet) {
     const webId = match[0];
 
     if (type === '進貨') {
-      if (!poListMap[webId]) poListMap[webId] = [];
-      if (!poListMap[webId].includes(id)) poListMap[webId].push(id);
+      poMap[webId] = { id: id, status: status };
     }
-    if (type === '銷貨') soMap[webId] = id;
+    if (type === '銷貨') {
+      soMap[webId] = { id: id, status: status, paymentStatus: payStatus };
+    }
   }
 
   for (let i = 1; i < values.length; i++) {
@@ -173,28 +179,38 @@ function reconcileOrderStatuses(orderSheet) {
     const type = String(values[i][2] || '').trim();
     const oldNote = String(values[i][5] || '').trim();
     const curStatus = String(values[i][6] || '').trim();
+    const curPay = String(values[i][12] || '').trim();
 
     if (type !== '線上訂單' || curStatus === '作廢' || curStatus === '已取消') continue;
 
     let targetStatus = '待處理';
-    if (soMap[id]) {
-      targetStatus = '已出貨';
-    } else if (curStatus === '已到貨' && poListMap[id] && poListMap[id].length > 0) {
-      targetStatus = '已到貨';
-    } else if (poListMap[id] && poListMap[id].length > 0) {
-      targetStatus = '已叫貨';
+    const so = soMap[id];
+    const po = poMap[id];
+
+    if (so) {
+      if (so.status === '已收款' || so.paymentStatus === '已收款' || curPay === '已收款') {
+        targetStatus = '已收款';
+      } else if (so.status === '已開票') {
+        targetStatus = '已開票';
+      } else if (so.status === '已出貨' || so.status === '正常') {
+        targetStatus = '已出貨';
+      } else {
+        targetStatus = '已轉銷貨';
+      }
+    } else if (po) {
+      if (po.status === '已到貨' || curStatus === '已到貨') {
+        targetStatus = '已到貨';
+      } else {
+        targetStatus = '已轉進貨';
+      }
     }
 
     let newNote = oldNote;
-    if (poListMap[id]) {
-      poListMap[id].forEach(poId => {
-        if (!newNote.includes(poId)) {
-          newNote = `${newNote} [已轉進貨 ${poId}]`.trim();
-        }
-      });
+    if (po && !newNote.includes(po.id)) {
+      newNote = `${newNote} [已轉進貨 ${po.id}]`.trim();
     }
-    if (soMap[id] && !newNote.includes(soMap[id])) {
-      newNote = `${newNote} [已轉銷貨 ${soMap[id]}]`.trim();
+    if (so && !newNote.includes(so.id)) {
+      newNote = `${newNote} [已轉銷貨 ${so.id}]`.trim();
     }
 
     if (curStatus !== targetStatus) {
@@ -418,10 +434,12 @@ function getOrderDetailAuthorized(orderId, adminToken, email, phone) {
       const discount = Number(r[8]) || 100;
       const unitPrice = r[9] !== '' ? (Number(String(r[9]).replace(/,/g, '')) || 0) : Math.round(price * discount / 100);
       const subTotal = r[10] !== '' ? (Number(String(r[10]).replace(/,/g, '')) || 0) : (unitPrice * qty);
+      const receivedQty = Number(r[11]) || 0;
       items.push({
         orderId: r[0], sku: sku, publisher: r[2], grade: r[3],
         subject: r[4], name: r[5], qty: qty, price: price,
         discount: discount, unitPrice: unitPrice, subTotal: subTotal,
+        receivedQty: receivedQty,
         convertedPoQty: poQtyBySku[sku] || 0,
         convertedSoQty: soQtyBySku[sku] || 0
       });
@@ -633,36 +651,324 @@ function handleSubmitOrder(payload) {
   const skuMap = {};
   for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
 
+  // 若關聯線上訂單，強制驗證單向狀態流、單次轉單、數量上限與庫存/定價規則
+  let sourceRowIdx = -1;
+  let sourceShortageNote = '';
+  if (effectiveSourceId && (type === '進貨' || type === '銷貨')) {
+    const ordVals = orderSheet.getDataRange().getValues();
+    let srcStatus = '';
+    for (let i = 1; i < ordVals.length; i++) {
+      const oid = String(ordVals[i][0] || '').trim();
+      const otype = String(ordVals[i][2] || '').trim();
+      const ostatus = String(ordVals[i][6] || '').trim();
+      const onote = String(ordVals[i][5] || '');
+      const otarget = String(ordVals[i][3] || '');
+      if (oid === effectiveSourceId) {
+        sourceRowIdx = i;
+        srcStatus = ostatus;
+      }
+      if (oid !== effectiveSourceId && otype === type && ostatus !== '作廢' && ostatus !== '已取消') {
+        if ((`${onote} ${otarget}`).includes(effectiveSourceId)) {
+          throw new Error(`訂單 ${effectiveSourceId} 已轉過${type}單（${oid}），同一訂單僅限轉單一次`);
+        }
+      }
+    }
+    if (sourceRowIdx === -1) throw new Error('找不到來源線上訂單：' + effectiveSourceId);
+
+    if (type === '進貨' && srcStatus !== '待處理') {
+      throw new Error(`來源訂單狀態為「${srcStatus}」，僅「待處理」訂單可轉進貨單`);
+    }
+    if (type === '銷貨' && srcStatus !== '已到貨') {
+      throw new Error(`來源訂單狀態為「${srcStatus}」，須先完成到貨入庫（「已到貨」）才可轉銷貨單`);
+    }
+
+    // 核對來源訂單各品項數量上限
+    const detVals = detailSheet.getDataRange().getValues();
+    const srcQtyMap = {};
+    let srcTotalQty = 0;
+    for (let i = 1; i < detVals.length; i++) {
+      if (String(detVals[i][0] || '').trim() === effectiveSourceId) {
+        const s = String(detVals[i][1] || '').trim();
+        const q = Number(detVals[i][6]) || 0;
+        srcQtyMap[s] = (srcQtyMap[s] || 0) + q;
+        srcTotalQty += q;
+      }
+    }
+
+    let reqTotalQty = 0;
+    items.forEach(it => {
+      const q = parseInt(it.qty, 10) || 0;
+      if (q <= 0) return;
+      reqTotalQty += q;
+      const maxQ = srcQtyMap[it.sku] || 0;
+      if (q > maxQ) {
+        throw new Error(`品項 ${it.sku} 數量（${q}）不可超過原訂單數量（${maxQ}）`);
+      }
+    });
+
+    if (type === '進貨' && reqTotalQty < srcTotalQty) {
+      sourceShortageNote = `[進貨差額：缺 ${srcTotalQty - reqTotalQty} 本]`;
+    }
+  }
+
+  // 銷貨單嚴格驗證：不可有未定價商品且庫存必須足夠
+  if (type === '銷貨') {
+    items.forEach(it => {
+      const q = parseInt(it.qty, 10) || 0;
+      if (q <= 0) return;
+      const rIdx = skuMap[it.sku];
+      if (rIdx === undefined) throw new Error('找不到商品：' + it.sku);
+      const row = catData[rIdx];
+      const price = Number(row[13]) || 0;
+      const stock = Number(row[14]) || 0;
+      if (price <= 0) {
+        throw new Error(`商品「${row[8]}」尚未設定定價，禁止轉銷貨`);
+      }
+      if (q > stock) {
+        throw new Error(`商品「${row[8]}」目前庫存僅 ${stock} 本，不足以銷貨 ${q} 本`);
+      }
+    });
+  }
+
   const built = buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, true);
   if (built.totalQty <= 0) throw new Error('單據總本數必須大於 0');
 
-  const finalNote = (effectiveSourceId && !note.includes(effectiveSourceId))
+  let finalNote = (effectiveSourceId && !note.includes(effectiveSourceId))
     ? `${note} [關聯 ${effectiveSourceId}]`.trim()
     : note;
+  if (sourceShortageNote) finalNote = `${finalNote} ${sourceShortageNote}`.trim();
 
   let defaultPay = '';
-  if (type === '銷貨') defaultPay = '未收款';
-  else if (type === '進貨') defaultPay = '未付款';
+  let initialStatus = '正常';
+  if (type === '進貨') {
+    defaultPay = '未付款';
+    initialStatus = '未到貨'; // 進貨單建立時不加庫存，須確認到貨才入庫
+  } else if (type === '銷貨') {
+    defaultPay = '未收款';
+    initialStatus = '待出貨'; // 銷貨單建立後須點確認出貨才扣庫存
+  }
 
   orderSheet.appendRow([
     orderId, nowStr, type, targetName,
-    built.totalQty, finalNote, '正常', built.origTotal, built.finalTotal,
+    built.totalQty, finalNote, initialStatus, built.origTotal, built.finalTotal,
     '', '', '', defaultPay
   ]);
   if (built.detailRows.length > 0) {
-    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, built.detailRows.length, built.detailRows[0].length)
-      .setValues(built.detailRows);
+    // 補第 12 欄（已到貨數，預設 0）
+    const rowsWithRecv = built.detailRows.map(r => [...r, 0]);
+    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, rowsWithRecv.length, rowsWithRecv[0].length)
+      .setValues(rowsWithRecv);
   }
 
-  applyStockMovement(ss, orderId, type, built.stockItems, `${targetName}${finalNote ? ' / ' + finalNote : ''}`);
+  // 若進貨有差額，同步寫入來源 WEB 訂單備註
+  if (sourceRowIdx !== -1 && sourceShortageNote) {
+    const oldSrcNote = String(orderSheet.getRange(sourceRowIdx + 1, 6).getValue() || '').trim();
+    if (!oldSrcNote.includes(sourceShortageNote)) {
+      orderSheet.getRange(sourceRowIdx + 1, 6).setValue(`${oldSrcNote} ${sourceShortageNote}`.trim());
+    }
+  }
+
+  // 退貨單（客退 / 廠退）立即異動庫存；進貨單改由「到貨入庫」、銷貨單改由「確認出貨」異動庫存
+  if (type === '客退' || type === '廠退') {
+    applyStockMovement(ss, orderId, type, built.stockItems, `${targetName}${finalNote ? ' / ' + finalNote : ''}`);
+  }
 
   reconcileOrderStatuses(orderSheet);
   const resObj = {
-    success: true, orderId: orderId, dateTime: nowStr,
+    success: true, orderId: orderId, dateTime: nowStr, status: initialStatus,
     totalQty: built.totalQty, origTotal: built.origTotal, finalTotal: built.finalTotal
   };
   if (reqId) cache.put('IDEMP_' + reqId, JSON.stringify(resObj), 600);
   return resObj;
+}
+
+// ================= 到貨入庫（支援分批）、確認出貨、開票與發票作廢 =================
+
+function handleReceivePurchaseOrder(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
+  const detailSheet = ss.getSheetByName(SHEET_DETAILS);
+  const orderId = String(payload.orderId || '').trim();
+  const receivedItems = payload.receivedItems || [];
+  const memoNote = String(payload.note || '').trim();
+
+  if (!orderId || !receivedItems.length) throw new Error('請輸入到貨品項與數量');
+
+  const ordVals = orderSheet.getDataRange().getValues();
+  let ordRowIdx = -1;
+  for (let i = 1; i < ordVals.length; i++) {
+    if (String(ordVals[i][0] || '').trim() === orderId) {
+      ordRowIdx = i;
+      break;
+    }
+  }
+  if (ordRowIdx === -1) throw new Error('找不到進貨單：' + orderId);
+  if (String(ordVals[ordRowIdx][2] || '').trim() !== '進貨') throw new Error('此單據非進貨單');
+  const curStatus = String(ordVals[ordRowIdx][6] || '').trim();
+  if (!['未到貨', '部分到貨', '正常'].includes(curStatus)) {
+    throw new Error(`進貨單狀態為「${curStatus}」，無法執行到貨入庫`);
+  }
+
+  const recvMap = {};
+  receivedItems.forEach(it => {
+    const q = parseInt(it.receiveQty, 10) || 0;
+    if (q > 0) recvMap[String(it.sku || '').trim()] = q;
+  });
+
+  const detVals = detailSheet.getDataRange().getValues();
+  const stockToAdd = [];
+  let allComplete = true;
+  let totalNewlyReceived = 0;
+
+  for (let i = 1; i < detVals.length; i++) {
+    if (String(detVals[i][0] || '').trim() !== orderId) continue;
+    const sku = String(detVals[i][1] || '').trim();
+    const ordQty = Number(detVals[i][6]) || 0;
+    const prevRecv = Number(detVals[i][11]) || 0;
+    const addQty = recvMap[sku] || 0;
+
+    if (prevRecv + addQty > ordQty) {
+      throw new Error(`品項 ${detVals[i][5]} 本次入庫數（${addQty}）超過未到貨數（${ordQty - prevRecv}）`);
+    }
+    const nextRecv = prevRecv + addQty;
+    if (addQty > 0) {
+      detailSheet.getRange(i + 1, 12).setValue(nextRecv);
+      stockToAdd.push({ sku: sku, qty: addQty });
+      totalNewlyReceived += addQty;
+    }
+    if (nextRecv < ordQty) allComplete = false;
+  }
+
+  if (totalNewlyReceived <= 0) throw new Error('本次入庫總本數必須大於 0');
+
+  applyStockMovement(ss, orderId, '進貨', stockToAdd, `[到貨入庫] ${memoNote || ordVals[ordRowIdx][3]}`);
+
+  const nextStatus = allComplete ? '已到貨' : '部分到貨';
+  const nowShort = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
+  const oldNote = String(ordVals[ordRowIdx][5] || '').trim();
+  const tag = `[${nextStatus} +${totalNewlyReceived}本 ${nowShort}]`;
+  orderSheet.getRange(ordRowIdx + 1, 7).setValue(nextStatus);
+  orderSheet.getRange(ordRowIdx + 1, 6).setValue(`${oldNote} ${tag}`.trim());
+
+  reconcileOrderStatuses(orderSheet);
+  return { success: true, orderId: orderId, status: nextStatus, receivedQty: totalNewlyReceived };
+}
+
+function handleConfirmShipment(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
+  const detailSheet = ss.getSheetByName(SHEET_DETAILS);
+  const catSheet = ss.getSheetByName(SHEET_CATALOG);
+  const inputId = String(payload.orderId || '').trim();
+
+  const ordVals = orderSheet.getDataRange().getValues();
+  let soRowIdx = -1;
+  let soId = inputId;
+
+  // 若傳入 WEB 單號，自動尋找對應的待出貨銷貨單
+  if (inputId.startsWith('WEB-')) {
+    for (let i = 1; i < ordVals.length; i++) {
+      const oid = String(ordVals[i][0] || '').trim();
+      const otype = String(ordVals[i][2] || '').trim();
+      const ostatus = String(ordVals[i][6] || '').trim();
+      const onote = String(ordVals[i][5] || '');
+      if (otype === '銷貨' && ostatus === '待出貨' && onote.includes(inputId)) {
+        soRowIdx = i;
+        soId = oid;
+        break;
+      }
+    }
+  } else {
+    for (let i = 1; i < ordVals.length; i++) {
+      if (String(ordVals[i][0] || '').trim() === inputId) {
+        soRowIdx = i;
+        break;
+      }
+    }
+  }
+
+  if (soRowIdx === -1) throw new Error('找不到對應的待出貨銷貨單：' + inputId);
+  if (String(ordVals[soRowIdx][2] || '').trim() !== '銷貨') throw new Error('此單據非銷貨單');
+  const curStatus = String(ordVals[soRowIdx][6] || '').trim();
+  if (curStatus !== '待出貨') throw new Error(`銷貨單狀態為「${curStatus}」，無法重複出貨`);
+
+  const catVals = catSheet.getDataRange().getValues();
+  const stockMap = {};
+  for (let i = 1; i < catVals.length; i++) stockMap[String(catVals[i][0]).trim()] = Number(catVals[i][14]) || 0;
+
+  const detVals = detailSheet.getDataRange().getValues();
+  const shipItems = [];
+  for (let i = 1; i < detVals.length; i++) {
+    if (String(detVals[i][0] || '').trim() !== soId) continue;
+    const sku = String(detVals[i][1] || '').trim();
+    const qty = Number(detVals[i][6]) || 0;
+    const avail = stockMap[sku] || 0;
+    if (qty > avail) {
+      throw new Error(`商品「${detVals[i][5]}」庫存不足（現有 ${avail} 本，需出貨 ${qty} 本）`);
+    }
+    shipItems.push({ sku: sku, qty: qty });
+  }
+  if (!shipItems.length) throw new Error('銷貨單無明細，無法出貨');
+
+  applyStockMovement(ss, soId, '銷貨', shipItems, `[確認出貨] ${ordVals[soRowIdx][3]}`);
+
+  const nowShort = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
+  const oldNote = String(ordVals[soRowIdx][5] || '').trim();
+  orderSheet.getRange(soRowIdx + 1, 7).setValue('已出貨');
+  orderSheet.getRange(soRowIdx + 1, 6).setValue(`${oldNote} [已出貨 ${nowShort}]`.trim());
+
+  reconcileOrderStatuses(orderSheet);
+  return { success: true, orderId: soId, status: '已出貨' };
+}
+
+function handleMarkInvoiced(payload) {
+  const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const orderIds = payload.orderIds || [];
+  const invDate = String(payload.invoiceDate || Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy/MM/dd')).trim();
+  if (!orderIds.length) return { success: true, count: 0 };
+
+  const idSet = {};
+  orderIds.forEach(id => { idSet[String(id || '').trim()] = true; });
+  const ordVals = orderSheet.getDataRange().getValues();
+  let count = 0;
+
+  for (let i = 1; i < ordVals.length; i++) {
+    const oid = String(ordVals[i][0] || '').trim();
+    if (!idSet[oid]) continue;
+    const otype = String(ordVals[i][2] || '').trim();
+    const ostatus = String(ordVals[i][6] || '').trim();
+    if (otype !== '銷貨' || ostatus !== '已出貨') {
+      throw new Error(`單據 ${oid} 狀態為「${ostatus}」，僅「已出貨」銷貨單可開立發票`);
+    }
+    const oldNote = String(ordVals[i][5] || '').trim();
+    orderSheet.getRange(i + 1, 7).setValue('已開票');
+    orderSheet.getRange(i + 1, 6).setValue(`${oldNote} [已開票 ${invDate}]`.trim());
+    count++;
+  }
+
+  reconcileOrderStatuses(orderSheet);
+  return { success: true, count: count };
+}
+
+function handleVoidInvoice(payload) {
+  const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const orderId = String(payload.orderId || '').trim();
+  const reason = String(payload.reason || '發票作廢').trim();
+  const ordVals = orderSheet.getDataRange().getValues();
+
+  for (let i = 1; i < ordVals.length; i++) {
+    if (String(ordVals[i][0] || '').trim() === orderId) {
+      const ostatus = String(ordVals[i][6] || '').trim();
+      if (ostatus !== '已開票') throw new Error(`單據 ${orderId} 狀態為「${ostatus}」，非已開票狀態無法作廢發票`);
+      const nowShort = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd');
+      const oldNote = String(ordVals[i][5] || '').trim();
+      orderSheet.getRange(i + 1, 7).setValue('已出貨');
+      orderSheet.getRange(i + 1, 6).setValue(`${oldNote} [發票作廢 ${nowShort}:${reason}]`.trim());
+      reconcileOrderStatuses(orderSheet);
+      return { success: true, orderId: orderId, status: '已出貨' };
+    }
+  }
+  throw new Error('找不到單號：' + orderId);
 }
 
 function handleMarkArrived(payload) {
@@ -690,7 +996,18 @@ function handleUpdatePaymentStatus(payload) {
   const orderData = orderSheet.getDataRange().getValues();
   for (let i = 1; i < orderData.length; i++) {
     if (String(orderData[i][0]).trim() === orderId) {
+      const otype = String(orderData[i][2] || '').trim();
+      const curStatus = String(orderData[i][6] || '').trim();
+      const oldNote = String(orderData[i][5] || '').trim();
       orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
+      if (otype === '銷貨') {
+        if (paymentStatus === '已收款' && (curStatus === '已開票' || curStatus === '已出貨')) {
+          orderSheet.getRange(i + 1, 7).setValue('已收款');
+        } else if (paymentStatus === '未收款' && curStatus === '已收款') {
+          orderSheet.getRange(i + 1, 7).setValue(oldNote.includes('[已開票') ? '已開票' : '已出貨');
+        }
+      }
+      reconcileOrderStatuses(orderSheet);
       return { success: true, orderId: orderId, paymentStatus: paymentStatus };
     }
   }
@@ -715,15 +1032,25 @@ function handleBatchUpdatePaymentStatus(payload) {
     const oid = String(orderData[i][0] || '').trim();
     if (!idSet[oid]) continue;
 
+    const otype = String(orderData[i][2] || '').trim();
+    const curStatus = String(orderData[i][6] || '').trim();
+    const oldNote = String(orderData[i][5] || '').trim();
     orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
+    if (otype === '銷貨') {
+      if (paymentStatus === '已收款' && (curStatus === '已開票' || curStatus === '已出貨')) {
+        orderSheet.getRange(i + 1, 7).setValue('已收款');
+      } else if (paymentStatus === '未收款' && curStatus === '已收款') {
+        orderSheet.getRange(i + 1, 7).setValue(oldNote.includes('[已開票') ? '已開票' : '已出貨');
+      }
+    }
     if (appendDateNote && paymentStatus === '已收款') {
-      const oldNote = String(orderData[i][5] || '').trim();
       if (!oldNote.includes(dateTag)) {
         orderSheet.getRange(i + 1, 6).setValue(`${oldNote} ${dateTag}`.trim());
       }
     }
     updatedCount++;
   }
+  reconcileOrderStatuses(orderSheet);
   return { success: true, count: updatedCount };
 }
 
@@ -811,12 +1138,20 @@ function handleVoidOrder(payload) {
   }
 
   const reverseTypeMap = { '進貨': '廠退', '銷貨': '客退', '客退': '銷貨', '廠退': '進貨' };
-  if (reverseTypeMap[orderType] && detailSheet && detailSheet.getLastRow() > 1) {
+  const shouldReverseStock = (
+    (orderType === '進貨' && (orderStatus === '部分到貨' || orderStatus === '已到貨' || orderStatus === '正常')) ||
+    (orderType === '銷貨' && (orderStatus === '已出貨' || orderStatus === '已開票' || orderStatus === '已收款' || orderStatus === '正常')) ||
+    orderType === '客退' || orderType === '廠退'
+  );
+  if (shouldReverseStock && reverseTypeMap[orderType] && detailSheet && detailSheet.getLastRow() > 1) {
     const detVals = detailSheet.getDataRange().getValues();
     const revItems = [];
     for (let i = 1; i < detVals.length; i++) {
       if (String(detVals[i][0]).trim() === orderId) {
-        revItems.push({ sku: detVals[i][1], qty: Number(detVals[i][6]) || 0 });
+        const q = (orderType === '進貨' && (orderStatus === '部分到貨' || orderStatus === '已到貨'))
+          ? (Number(detVals[i][11]) || 0)
+          : (Number(detVals[i][6]) || 0);
+        if (q > 0) revItems.push({ sku: detVals[i][1], qty: q });
       }
     }
     if (revItems.length > 0) {
