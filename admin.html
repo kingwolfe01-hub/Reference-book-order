@@ -670,6 +670,8 @@
                             <option value="已收款">已收款</option>
                             <option value="未付款">未付款</option>
                             <option value="已付款">已付款</option>
+                            <option value="未退款">未退款</option>
+                            <option value="已退款">已退款</option>
                         </select>
                     </div>
                 </div>
@@ -2972,16 +2974,16 @@
 
             const rowBg = isPending ? 'background:#fffbeb;' : (isArrived ? 'background:#f0fdfa;' : (isOrdered ? 'background:#f8fafc;' : ''));
 
-            // 收付款狀態標籤（僅已出貨/已開票/已收款銷貨單、進貨單、客退單可操作收付款）
+            // 收付款狀態標籤（僅已出貨/已開票/已收款銷貨單、進貨單、客退單、廠退單可操作收付款）
             let payHtml = '<span style="color:#94a3b8;">-</span>';
             const canTogglePay = !isVoid && (
                 (isSO && ['已出貨', '已開票', '已收款', '正常'].includes(o.status)) ||
-                isPO || o.type === '客退'
+                isPO || o.type === '客退' || o.type === '廠退'
             );
             if (canTogglePay) {
-                const defaultPay = isPO ? '未付款' : '未收款';
+                const defaultPay = isPO ? '未付款' : (o.type === '廠退' ? '未退款' : '未收款');
                 const curPay = o.paymentStatus || defaultPay;
-                const isDone = (curPay === '已收款' || curPay === '已付款');
+                const isDone = (curPay === '已收款' || curPay === '已付款' || curPay === '已退款');
                 payHtml = `<button type="button" class="pay-pill ${isDone ? 'pay-paid' : 'pay-unpaid'}" onclick="togglePaymentStatus('${o.orderId}', '${curPay}')" title="點擊切換收付款狀態">${curPay}</button>`;
             }
 
@@ -3007,7 +3009,7 @@
                 }
             }
             actionsHtml += `<button class="btn-sm" onclick="viewOrderDetail('${o.orderId}')">明細/補印</button> `;
-            if (!isVoid && o.status !== '已收款') actionsHtml += `<button class="btn-danger" onclick="voidOrder('${o.orderId}')">${isPending ? '取消' : '作廢'}</button>`;
+            if (!isVoid && o.status !== '已收款' && !(isPO && o.paymentStatus === '已付款')) actionsHtml += `<button class="btn-danger" onclick="voidOrder('${o.orderId}')">${isPending ? '取消' : '作廢'}</button>`;
 
             const origAmt = Number(o.origTotal) || 0;
             const finalAmt = Number(o.finalTotal) || 0;
@@ -3190,6 +3192,8 @@
         else if (currentStatus === '已收款') nextStatus = '未收款';
         else if (currentStatus === '未付款') nextStatus = '已付款';
         else if (currentStatus === '已付款') nextStatus = '未付款';
+        else if (currentStatus === '未退款') nextStatus = '已退款';
+        else if (currentStatus === '已退款') nextStatus = '未退款';
 
         if (!confirm(`確認將單據【${orderId}】的收付款狀態由「${currentStatus}」改為「${nextStatus}」嗎？`)) return;
 

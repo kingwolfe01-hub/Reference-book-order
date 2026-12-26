@@ -143,6 +143,19 @@ function verifyPhoneMatch(storedPhone, inputPhone) {
   return false;
 }
 
+// ================= 來源單號精確比對輔助函式 =================
+
+function getSourceOrderId_(orderRow) {
+  // 優先讀取專用「來源單號」欄位（第 14 欄，index 13）
+  const dedicated = String((orderRow && orderRow[13]) || '').trim();
+  if (dedicated) return dedicated;
+  // 相容舊資料：精確擷取完整單號格式，絕不做子字串 includes 比對
+  const note = String((orderRow && orderRow[5]) || '');
+  const target = String((orderRow && orderRow[3]) || '');
+  const m = (`${note} ${target}`).match(/\bWEB-\d{8}-\d{6}\b/);
+  return m ? m[0] : '';
+}
+
 // ================= 自動進度對帳校正 =================
 
 function reconcileOrderStatuses(orderSheet) {
@@ -162,9 +175,8 @@ function reconcileOrderStatuses(orderSheet) {
 
     if (status === '作廢' || status === '已取消') continue;
 
-    const match = (`${note} ${target}`).match(/WEB-\d{8}-\d{6}/);
-    if (!match) continue;
-    const webId = match[0];
+    const webId = getSourceOrderId_(values[i]);
+    if (!webId) continue;
 
     if (type === '進貨') {
       poMap[webId] = { id: id, status: status };
@@ -315,6 +327,7 @@ function parseOrderRow(r, orderCostMap) {
     phone: r[10] || '',
     email: r[11] || '',
     paymentStatus: r[12] || '',
+    sourceOrderId: String(r[13] || '').trim(),
     estCost: estCost,
     estProfit: estProfit
   };
@@ -388,7 +401,7 @@ function getOrderDetailAuthorized(orderId, adminToken, email, phone) {
     if (oid === orderId) targetOrderRow = r;
 
     if (orderId.startsWith('WEB-') && status !== '作廢' && status !== '已取消') {
-      if ((`${note} ${target}`).includes(orderId)) {
+      if (getSourceOrderId_(r) === orderId) {
         if (type === '進貨') linkedPoIds.push(oid);
         if (type === '銷貨') linkedSoIds.push(oid);
       }
@@ -671,7 +684,7 @@ function handleSubmitOrder(payload) {
         srcStatus = ostatus;
       }
       if (oid !== effectiveSourceId && otype === type && ostatus !== '作廢' && ostatus !== '已取消') {
-        if ((`${onote} ${otarget}`).includes(effectiveSourceId)) {
+        if (getSourceOrderId_(ordVals[i]) === effectiveSourceId) {
           throw new Error(`訂單 ${effectiveSourceId} 已轉過${type}單（${oid}），同一訂單僅限轉單一次`);
         }
       }
@@ -761,12 +774,14 @@ function handleSubmitOrder(payload) {
   } else if (type === '銷貨') {
     defaultPay = '未收款';
     initialStatus = '待出貨'; // 銷貨單建立後須點確認出貨才扣庫存
+  } else if (type === '廠退') {
+    defaultPay = '未退款';
   }
 
   orderSheet.appendRow([
     orderId, nowStr, type, targetName,
     built.totalQty, finalNote, initialStatus, built.origTotal, built.finalTotal,
-    '', '', '', defaultPay
+    '', '', '', defaultPay, effectiveSourceId || ''
   ]);
   if (built.detailRows.length > 0) {
     // 補第 12 欄（已到貨數，預設 0）
@@ -913,7 +928,7 @@ function handleConfirmShipment(payload) {
       const otype = String(ordVals[i][2] || '').trim();
       const ostatus = String(ordVals[i][6] || '').trim();
       const onote = String(ordVals[i][5] || '');
-      if (otype === '銷貨' && ostatus === '待出貨' && onote.includes(inputId)) {
+      if (otype === '銷貨' && ostatus === '待出貨' && getSourceOrderId_(ordVals[i]) === inputId) {
         soRowIdx = i;
         soId = oid;
         break;
@@ -1007,19 +1022,26 @@ function handleMarkInvoiced(payload) {
     targets.push({ rIdx: rIdx, oldStatus: ostatus, oldNote: String(ordVals[rIdx][5] || '').trim() });
   });
 
-  // 快照關聯的線上訂單原始狀態與備註，供異常時一併回滾
+  // 僅快照本次目標銷貨單所關聯的線上訂單列，避免並發覆蓋其他無關訂單
+  const linkedWebIdSet = {};
+  targets.forEach(t => {
+    const srcWebId = getSourceOrderId_(ordVals[t.rIdx]);
+    if (srcWebId) linkedWebIdSet[srcWebId] = true;
+  });
   const webSnapshots = [];
   for (let i = 1; i < ordVals.length; i++) {
-    if (String(ordVals[i][2] || '').trim() === '線上訂單') {
+    const oid = String(ordVals[i][0] || '').trim();
+    if (String(ordVals[i][2] || '').trim() === '線上訂單' && linkedWebIdSet[oid]) {
       webSnapshots.push({
         rIdx: i,
+        oid: oid,
         oldStatus: String(ordVals[i][6] || '').trim(),
         oldNote: String(ordVals[i][5] || '').trim()
       });
     }
   }
 
-  // 第二階段：寫入（若途中發生例外則自動回滾銷貨單與關聯線上訂單狀態）
+  // 第二階段：寫入（若途中發生例外則回滾目標銷貨單與關聯線上訂單；回滾失敗不吞掉，必須 throw 回報）
   const written = [];
   try {
     targets.forEach(t => {
@@ -1029,19 +1051,27 @@ function handleMarkInvoiced(payload) {
     });
     reconcileOrderStatuses(orderSheet);
   } catch (err) {
+    const rollbackErrors = [];
     written.forEach(t => {
       try {
         orderSheet.getRange(t.rIdx + 1, 7).setValue(t.oldStatus);
         orderSheet.getRange(t.rIdx + 1, 6).setValue(t.oldNote);
-      } catch (rbErr) {}
+      } catch (rbErr) {
+        rollbackErrors.push(`銷貨單列 ${t.rIdx + 1} 回滾失敗：${rbErr.message}`);
+      }
     });
     webSnapshots.forEach(w => {
       try {
         orderSheet.getRange(w.rIdx + 1, 7).setValue(w.oldStatus);
         orderSheet.getRange(w.rIdx + 1, 6).setValue(w.oldNote);
-      } catch (rbErr) {}
+      } catch (rbErr) {
+        rollbackErrors.push(`線上訂單 ${w.oid} 回滾失敗：${rbErr.message}`);
+      }
     });
-    throw new Error('批次開票寫入失敗，已自動回滾銷貨單與線上訂單狀態：' + err.message);
+    if (rollbackErrors.length > 0) {
+      throw new Error(`批次開票失敗（${err.message}），且回滾發生異常：${rollbackErrors.join('；')}`);
+    }
+    throw new Error('批次開票寫入失敗，已自動回滾目標銷貨單與關聯線上訂單狀態：' + err.message);
   }
   return { success: true, count: targets.length };
 }
@@ -1094,7 +1124,7 @@ function handleMarkArrived(payload) {
   throw new Error('找不到單號: ' + orderId);
 }
 
-const PAYMENT_STATUS_WHITELIST = ['已收款', '未收款', '已付款', '未付款'];
+const PAYMENT_STATUS_WHITELIST = ['已收款', '未收款', '已付款', '未付款', '已退款', '未退款'];
 
 function validatePaymentRule_(orderRow, paymentStatus) {
   const oid = String(orderRow[0] || '').trim();
@@ -1121,6 +1151,10 @@ function validatePaymentRule_(orderRow, paymentStatus) {
   } else if (otype === '客退') {
     if (!['已收款', '未收款'].includes(paymentStatus)) {
       throw new Error(`客退單 ${oid} 僅允許「已收款」或「未收款」`);
+    }
+  } else if (otype === '廠退') {
+    if (!['已退款', '未退款'].includes(paymentStatus)) {
+      throw new Error(`廠退單 ${oid} 僅允許「已退款」或「未退款」`);
     }
   } else {
     throw new Error(`單據 ${oid} 類型為「${otype}」，禁止直接寫入收付款狀態`);
@@ -1281,6 +1315,7 @@ function handleVoidOrder(payload) {
       const payStatus = String(orderData[i][12] || '').trim();
       if (orderStatus === '作廢' || orderStatus === '已取消') throw new Error('此單據已作廢或取消');
       if (orderStatus === '已收款' || payStatus === '已收款') throw new Error('已收款單據禁止作廢，請改以客退作業或先沖回未收款處理');
+      if (orderType === '進貨' && payStatus === '已付款') throw new Error('已付款進貨單禁止作廢，請先將付款狀態改回「未付款」或改以廠退作業處理');
       if (orderType === '銷貨' && orderStatus === '已開票') {
         throw new Error('此銷貨單已開立發票，請先執行「作廢發票」留存紀錄後，再作廢銷貨單');
       }
@@ -1301,7 +1336,7 @@ function handleVoidOrder(payload) {
       const otarget = String(orderData[i][3] || '');
       const onote = String(orderData[i][5] || '');
       if (oid === orderId || ostatus === '作廢' || ostatus === '已取消') continue;
-      if ((`${onote} ${otarget}`).includes(orderId)) {
+      if (getSourceOrderId_(orderData[i]) === orderId) {
         if (otype === '銷貨') {
           if (ostatus === '已收款' || opay === '已收款') {
             throw new Error(`無法作廢線上訂單：關聯銷貨單 ${oid} 已收款`);
@@ -1311,6 +1346,9 @@ function handleVoidOrder(payload) {
           }
           linkedSOs.push({ rowIdx: i, oid: oid, status: ostatus, oldNote: onote });
         } else if (otype === '進貨') {
+          if (opay === '已付款') {
+            throw new Error(`無法作廢線上訂單：關聯進貨單 ${oid} 已付款，請先將付款狀態改回「未付款」`);
+          }
           linkedPOs.push({ rowIdx: i, oid: oid, status: ostatus, oldNote: onote });
         }
       }
