@@ -508,10 +508,13 @@ function buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, al
   const detailRows = [];
   const stockItems = [];
 
+  const skuTotalQtyMap = {};
   items.forEach(item => {
     let qty = parseInt(item.qty, 10) || 0;
     if (qty <= 0) return;
-    if (qty > 999) throw new Error('單品項單次數量不可超過 999 本');
+    const skuKey = String(item.sku || '').trim();
+    skuTotalQtyMap[skuKey] = (skuTotalQtyMap[skuKey] || 0) + qty;
+    if (skuTotalQtyMap[skuKey] > 999) throw new Error('同商品單次累計數量不可超過 999 本：' + skuKey);
 
     const rowIdx = skuMap[item.sku];
     if (rowIdx === undefined) throw new Error('找不到商品編號: ' + item.sku);
@@ -821,37 +824,63 @@ function handleReceivePurchaseOrder(payload) {
     throw new Error(`進貨單狀態為「${curStatus}」，無法執行到貨入庫`);
   }
 
+  // 同 SKU 加總，不覆寫
   const recvMap = {};
   receivedItems.forEach(it => {
     const q = parseInt(it.receiveQty, 10) || 0;
-    if (q > 0) recvMap[String(it.sku || '').trim()] = q;
+    if (q <= 0) return;
+    const s = String(it.sku || '').trim();
+    if (!s) return;
+    recvMap[s] = (recvMap[s] || 0) + q;
   });
 
   const detVals = detailSheet.getDataRange().getValues();
-  const stockToAdd = [];
-  let allComplete = true;
-  let totalNewlyReceived = 0;
+  const poRows = [];
+  const totalRemBySku = {};
+  const nameBySku = {};
 
   for (let i = 1; i < detVals.length; i++) {
     if (String(detVals[i][0] || '').trim() !== orderId) continue;
     const sku = String(detVals[i][1] || '').trim();
     const ordQty = Number(detVals[i][6]) || 0;
     const prevRecv = Number(detVals[i][11]) || 0;
-    const addQty = recvMap[sku] || 0;
-
-    if (prevRecv + addQty > ordQty) {
-      throw new Error(`品項 ${detVals[i][5]} 本次入庫數（${addQty}）超過未到貨數（${ordQty - prevRecv}）`);
-    }
-    const nextRecv = prevRecv + addQty;
-    if (addQty > 0) {
-      detailSheet.getRange(i + 1, 12).setValue(nextRecv);
-      stockToAdd.push({ sku: sku, qty: addQty });
-      totalNewlyReceived += addQty;
-    }
-    if (nextRecv < ordQty) allComplete = false;
+    const rem = Math.max(0, ordQty - prevRecv);
+    poRows.push({ rowIdx: i, sku: sku, name: detVals[i][5], ordQty: ordQty, prevRecv: prevRecv, rem: rem });
+    totalRemBySku[sku] = (totalRemBySku[sku] || 0) + rem;
+    nameBySku[sku] = detVals[i][5];
   }
 
+  // 先驗證所有請求入庫的 SKU 皆存在於進貨單且未超過總未到貨數
+  Object.keys(recvMap).forEach(sku => {
+    if (totalRemBySku[sku] === undefined) {
+      throw new Error(`進貨單 ${orderId} 中找不到品項：${sku}`);
+    }
+    if (recvMap[sku] > totalRemBySku[sku]) {
+      throw new Error(`品項 ${nameBySku[sku] || sku} 本次累計入庫數（${recvMap[sku]}）超過未到貨數（${totalRemBySku[sku]}）`);
+    }
+  });
+
+  // 逐列分攤扣減 remainingToAllocate，確保同 SKU 多列不重複套用
+  const remainingToAllocate = Object.assign({}, recvMap);
+  const stockToAddMap = {};
+  let allComplete = true;
+  let totalNewlyReceived = 0;
+
+  poRows.forEach(r => {
+    const want = remainingToAllocate[r.sku] || 0;
+    const alloc = Math.min(r.rem, want);
+    const nextRecv = r.prevRecv + alloc;
+    if (alloc > 0) {
+      detailSheet.getRange(r.rowIdx + 1, 12).setValue(nextRecv);
+      remainingToAllocate[r.sku] = want - alloc;
+      stockToAddMap[r.sku] = (stockToAddMap[r.sku] || 0) + alloc;
+      totalNewlyReceived += alloc;
+    }
+    if (nextRecv < r.ordQty) allComplete = false;
+  });
+
   if (totalNewlyReceived <= 0) throw new Error('本次入庫總本數必須大於 0');
+  const stockToAdd = Object.keys(stockToAddMap).map(sku => ({ sku: sku, qty: stockToAddMap[sku] }));
 
   applyStockMovement(ss, orderId, '進貨', stockToAdd, `[到貨入庫] ${memoNote || ordVals[ordRowIdx][3]}`);
 
@@ -978,13 +1007,25 @@ function handleMarkInvoiced(payload) {
     targets.push({ rIdx: rIdx, oldStatus: ostatus, oldNote: String(ordVals[rIdx][5] || '').trim() });
   });
 
-  // 第二階段：寫入（若途中發生例外則自動回滾）
+  // 快照關聯的線上訂單原始狀態與備註，供異常時一併回滾
+  const webSnapshots = [];
+  for (let i = 1; i < ordVals.length; i++) {
+    if (String(ordVals[i][2] || '').trim() === '線上訂單') {
+      webSnapshots.push({
+        rIdx: i,
+        oldStatus: String(ordVals[i][6] || '').trim(),
+        oldNote: String(ordVals[i][5] || '').trim()
+      });
+    }
+  }
+
+  // 第二階段：寫入（若途中發生例外則自動回滾銷貨單與關聯線上訂單狀態）
   const written = [];
   try {
     targets.forEach(t => {
+      written.push(t);
       orderSheet.getRange(t.rIdx + 1, 7).setValue('已開票');
       orderSheet.getRange(t.rIdx + 1, 6).setValue(`${t.oldNote} [已開票 ${invDate}]`.trim());
-      written.push(t);
     });
     reconcileOrderStatuses(orderSheet);
   } catch (err) {
@@ -994,7 +1035,13 @@ function handleMarkInvoiced(payload) {
         orderSheet.getRange(t.rIdx + 1, 6).setValue(t.oldNote);
       } catch (rbErr) {}
     });
-    throw new Error('批次開票寫入失敗，已自動回滾：' + err.message);
+    webSnapshots.forEach(w => {
+      try {
+        orderSheet.getRange(w.rIdx + 1, 7).setValue(w.oldStatus);
+        orderSheet.getRange(w.rIdx + 1, 6).setValue(w.oldNote);
+      } catch (rbErr) {}
+    });
+    throw new Error('批次開票寫入失敗，已自動回滾銷貨單與線上訂單狀態：' + err.message);
   }
   return { success: true, count: targets.length };
 }
@@ -1002,7 +1049,8 @@ function handleMarkInvoiced(payload) {
 function handleVoidInvoice(payload) {
   const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
   const orderId = String(payload.orderId || '').trim();
-  const reason = String(payload.reason || '發票作廢').trim();
+  const reason = String(payload.reason || '').trim();
+  if (!reason) throw new Error('作廢發票原因為必填欄位，不可空白');
   const ordVals = orderSheet.getDataRange().getValues();
 
   for (let i = 1; i < ordVals.length; i++) {
@@ -1046,33 +1094,70 @@ function handleMarkArrived(payload) {
   throw new Error('找不到單號: ' + orderId);
 }
 
+const PAYMENT_STATUS_WHITELIST = ['已收款', '未收款', '已付款', '未付款'];
+
+function validatePaymentRule_(orderRow, paymentStatus) {
+  const oid = String(orderRow[0] || '').trim();
+  const otype = String(orderRow[2] || '').trim();
+  const curStatus = String(orderRow[6] || '').trim();
+
+  if (!PAYMENT_STATUS_WHITELIST.includes(paymentStatus)) {
+    throw new Error(`收付款狀態「${paymentStatus}」不合法，僅允許：${PAYMENT_STATUS_WHITELIST.join('、')}`);
+  }
+  if (curStatus === '作廢' || curStatus === '已取消') {
+    throw new Error(`單據 ${oid} 已作廢/取消，無法變更收付款狀態`);
+  }
+  if (otype === '進貨') {
+    if (!['已付款', '未付款'].includes(paymentStatus)) {
+      throw new Error(`進貨單 ${oid} 僅允許「已付款」或「未付款」`);
+    }
+  } else if (otype === '銷貨') {
+    if (!['已收款', '未收款'].includes(paymentStatus)) {
+      throw new Error(`銷貨單 ${oid} 僅允許「已收款」或「未收款」`);
+    }
+    if (paymentStatus === '已收款' && !['已出貨', '已開票', '已收款', '正常'].includes(curStatus)) {
+      throw new Error(`銷貨單 ${oid} 狀態為「${curStatus}」，須先確認出貨或開票才可標記已收款`);
+    }
+  } else if (otype === '客退') {
+    if (!['已收款', '未收款'].includes(paymentStatus)) {
+      throw new Error(`客退單 ${oid} 僅允許「已收款」或「未收款」`);
+    }
+  } else {
+    throw new Error(`單據 ${oid} 類型為「${otype}」，禁止直接寫入收付款狀態`);
+  }
+}
+
+function applyPaymentStatusRow_(orderSheet, rowIdx, orderRow, paymentStatus, appendDateNote, dateTag) {
+  const otype = String(orderRow[2] || '').trim();
+  const curStatus = String(orderRow[6] || '').trim();
+  const oldNote = String(orderRow[5] || '').trim();
+
+  orderSheet.getRange(rowIdx + 1, 13).setValue(paymentStatus);
+  if (otype === '銷貨') {
+    if (paymentStatus === '已收款') {
+      if (curStatus !== '已收款') {
+        orderSheet.getRange(rowIdx + 1, 7).setValue('已收款');
+      }
+      if (appendDateNote && dateTag && !oldNote.includes(dateTag)) {
+        orderSheet.getRange(rowIdx + 1, 6).setValue(`${oldNote} ${dateTag}`.trim());
+      }
+    } else if (paymentStatus === '未收款' && curStatus === '已收款') {
+      orderSheet.getRange(rowIdx + 1, 7).setValue(oldNote.includes('[已開票') ? '已開票' : '已出貨');
+    }
+  } else if (otype === '客退' && paymentStatus === '已收款' && appendDateNote && dateTag && !oldNote.includes(dateTag)) {
+    orderSheet.getRange(rowIdx + 1, 6).setValue(`${oldNote} ${dateTag}`.trim());
+  }
+}
+
 function handleUpdatePaymentStatus(payload) {
   const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
   const orderId = String(payload.orderId || '').trim();
   const paymentStatus = String(payload.paymentStatus || '').trim();
   const orderData = orderSheet.getDataRange().getValues();
   for (let i = 1; i < orderData.length; i++) {
-    if (String(orderData[i][0]).trim() === orderId) {
-      const otype = String(orderData[i][2] || '').trim();
-      const curStatus = String(orderData[i][6] || '').trim();
-      const oldNote = String(orderData[i][5] || '').trim();
-      if (curStatus === '作廢' || curStatus === '已取消') {
-        throw new Error(`單據 ${orderId} 已作廢/取消，無法變更收付款狀態`);
-      }
-      if (otype === '線上訂單') {
-        throw new Error('線上訂單須先轉銷貨並確認出貨後，再由銷貨單執行收款');
-      }
-      if (otype === '銷貨' && paymentStatus === '已收款' && !['已出貨', '已開票', '正常'].includes(curStatus)) {
-        throw new Error(`銷貨單 ${orderId} 狀態為「${curStatus}」，須先確認出貨或開票才可標記已收款`);
-      }
-      orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
-      if (otype === '銷貨') {
-        if (paymentStatus === '已收款' && (curStatus === '已開票' || curStatus === '已出貨' || curStatus === '正常')) {
-          orderSheet.getRange(i + 1, 7).setValue('已收款');
-        } else if (paymentStatus === '未收款' && curStatus === '已收款') {
-          orderSheet.getRange(i + 1, 7).setValue(oldNote.includes('[已開票') ? '已開票' : '已出貨');
-        }
-      }
+    if (String(orderData[i][0] || '').trim() === orderId) {
+      validatePaymentRule_(orderData[i], paymentStatus);
+      applyPaymentStatusRow_(orderSheet, i, orderData[i], paymentStatus, false, '');
       reconcileOrderStatuses(orderSheet);
       return { success: true, orderId: orderId, paymentStatus: paymentStatus };
     }
@@ -1082,60 +1167,40 @@ function handleUpdatePaymentStatus(payload) {
 
 function handleBatchUpdatePaymentStatus(payload) {
   const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
-  const orderIds = payload.orderIds || [];
+  const orderIds = [...new Set((payload.orderIds || []).map(id => String(id || '').trim()).filter(Boolean))];
   const paymentStatus = String(payload.paymentStatus || '').trim();
   const appendDateNote = Boolean(payload.appendDateNote);
   if (!orderIds.length) return { success: true, count: 0 };
-
-  const idSet = {};
-  orderIds.forEach(id => { idSet[String(id || '').trim()] = true; });
+  if (!PAYMENT_STATUS_WHITELIST.includes(paymentStatus)) {
+    throw new Error(`收付款狀態「${paymentStatus}」不合法，僅允許：${PAYMENT_STATUS_WHITELIST.join('、')}`);
+  }
 
   const orderData = orderSheet.getDataRange().getValues();
-  const dateTag = '[已收款 ' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + ']';
-  let updatedCount = 0;
-
-  // 先全數驗證再批次寫入
-  const validRows = [];
+  const rowById = {};
   for (let i = 1; i < orderData.length; i++) {
     const oid = String(orderData[i][0] || '').trim();
-    if (!idSet[oid]) continue;
-    const otype = String(orderData[i][2] || '').trim();
-    const curStatus = String(orderData[i][6] || '').trim();
-    if (curStatus === '作廢' || curStatus === '已取消') {
-      throw new Error(`單據 ${oid} 已作廢/取消，無法批次變更收款狀態`);
-    }
-    if (otype === '線上訂單') {
-      throw new Error(`單據 ${oid} 為線上訂單，須轉銷貨出貨後才可收款`);
-    }
-    if (otype === '銷貨' && paymentStatus === '已收款' && !['已出貨', '已開票', '已收款', '正常'].includes(curStatus)) {
-      throw new Error(`銷貨單 ${oid} 狀態為「${curStatus}」，須先確認出貨或開票才可標記已收款`);
-    }
-    validRows.push(i);
+    if (oid) rowById[oid] = i;
   }
-  for (let idx = 0; idx < validRows.length; idx++) {
-    const i = validRows[idx];
-    const oid = String(orderData[i][0] || '').trim();
 
-    const otype = String(orderData[i][2] || '').trim();
-    const curStatus = String(orderData[i][6] || '').trim();
-    const oldNote = String(orderData[i][5] || '').trim();
-    orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
-    if (otype === '銷貨') {
-      if (paymentStatus === '已收款' && (curStatus === '已開票' || curStatus === '已出貨')) {
-        orderSheet.getRange(i + 1, 7).setValue('已收款');
-      } else if (paymentStatus === '未收款' && curStatus === '已收款') {
-        orderSheet.getRange(i + 1, 7).setValue(oldNote.includes('[已開票') ? '已開票' : '已出貨');
-      }
+  // 第一階段：驗證所有單號皆存在且符合單據類型規則
+  const validIndices = [];
+  orderIds.forEach(oid => {
+    const i = rowById[oid];
+    if (i === undefined) {
+      throw new Error(`找不到單號：${oid}`);
     }
-    if (appendDateNote && paymentStatus === '已收款') {
-      if (!oldNote.includes(dateTag)) {
-        orderSheet.getRange(i + 1, 6).setValue(`${oldNote} ${dateTag}`.trim());
-      }
-    }
-    updatedCount++;
-  }
+    validatePaymentRule_(orderData[i], paymentStatus);
+    validIndices.push(i);
+  });
+
+  // 第二階段：批次寫入（與單筆完全一致且冪等）
+  const dateTag = '[已收款 ' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + ']';
+  validIndices.forEach(i => {
+    applyPaymentStatusRow_(orderSheet, i, orderData[i], paymentStatus, appendDateNote, dateTag);
+  });
+
   reconcileOrderStatuses(orderSheet);
-  return { success: true, count: updatedCount };
+  return { success: true, count: validIndices.length };
 }
 
 function handleUpdateCatalogBatch(payload) {
@@ -1173,6 +1238,11 @@ function handleAddCatalogItem(payload) {
   const sku = String(it.sku || '').trim();
   if (!sku) throw new Error('商品編號(SKU)不可為空');
 
+  const rawBarcode = String(it.barcode || '').trim().replace(/-/g, '');
+  if (rawBarcode && (rawBarcode.length < 7 || rawBarcode.length > 14 || !/^[A-Za-z0-9]+$/.test(rawBarcode))) {
+    throw new Error(`條碼格式或長度不正確（${rawBarcode}），須為 7～14 碼英數字`);
+  }
+
   const existingSkus = catSheet.getRange(2, 1, Math.max(1, catSheet.getLastRow() - 1), 1).getValues().flat();
   if (existingSkus.includes(sku)) throw new Error('商品編號(SKU)已存在：' + sku);
 
@@ -1198,7 +1268,8 @@ function handleVoidOrder(payload) {
   const detailSheet = ss.getSheetByName(SHEET_DETAILS);
 
   const orderId = String(payload.orderId || '').trim();
-  const reason = String(payload.reason || '手動作廢').trim();
+  const reason = String(payload.reason || '').trim();
+  if (!reason) throw new Error('作廢／取消原因為必填欄位，不可空白');
 
   const orderData = orderSheet.getDataRange().getValues();
   let orderRowIdx = -1, orderType = '', orderStatus = '';
@@ -1210,10 +1281,115 @@ function handleVoidOrder(payload) {
       const payStatus = String(orderData[i][12] || '').trim();
       if (orderStatus === '作廢' || orderStatus === '已取消') throw new Error('此單據已作廢或取消');
       if (orderStatus === '已收款' || payStatus === '已收款') throw new Error('已收款單據禁止作廢，請改以客退作業或先沖回未收款處理');
+      if (orderType === '銷貨' && orderStatus === '已開票') {
+        throw new Error('此銷貨單已開立發票，請先執行「作廢發票」留存紀錄後，再作廢銷貨單');
+      }
       break;
     }
   }
   if (orderRowIdx === -1) throw new Error('找不到單號: ' + orderId);
+
+  // 線上訂單作廢連動：先驗證所有關聯 PO/SO（不可有已收款或已開票），再依序連動作廢並沖銷庫存
+  if (orderType === '線上訂單' && orderStatus !== '待處理') {
+    const linkedSOs = [];
+    const linkedPOs = [];
+    for (let i = 1; i < orderData.length; i++) {
+      const oid = String(orderData[i][0] || '').trim();
+      const otype = String(orderData[i][2] || '').trim();
+      const ostatus = String(orderData[i][6] || '').trim();
+      const opay = String(orderData[i][12] || '').trim();
+      const otarget = String(orderData[i][3] || '');
+      const onote = String(orderData[i][5] || '');
+      if (oid === orderId || ostatus === '作廢' || ostatus === '已取消') continue;
+      if ((`${onote} ${otarget}`).includes(orderId)) {
+        if (otype === '銷貨') {
+          if (ostatus === '已收款' || opay === '已收款') {
+            throw new Error(`無法作廢線上訂單：關聯銷貨單 ${oid} 已收款`);
+          }
+          if (ostatus === '已開票') {
+            throw new Error(`無法作廢線上訂單：關聯銷貨單 ${oid} 已開票，請先作廢發票`);
+          }
+          linkedSOs.push({ rowIdx: i, oid: oid, status: ostatus, oldNote: onote });
+        } else if (otype === '進貨') {
+          linkedPOs.push({ rowIdx: i, oid: oid, status: ostatus, oldNote: onote });
+        }
+      }
+    }
+
+    // 預先驗證所有連動沖銷後的淨庫存不會小於 0
+    const detVals = (detailSheet && detailSheet.getLastRow() > 1) ? detailSheet.getDataRange().getValues() : [];
+    const netDeltaBySku = {};
+    const soRevMap = {};
+    const poRevMap = {};
+
+    linkedSOs.forEach(so => {
+      if (['已出貨', '正常'].includes(so.status)) {
+        const items = [];
+        for (let d = 1; d < detVals.length; d++) {
+          if (String(detVals[d][0] || '').trim() === so.oid) {
+            const sku = String(detVals[d][1] || '').trim();
+            const q = Number(detVals[d][6]) || 0;
+            if (q > 0) {
+              items.push({ sku: sku, qty: q });
+              netDeltaBySku[sku] = (netDeltaBySku[sku] || 0) + q; // 銷貨作廢(客退) 加回庫存
+            }
+          }
+        }
+        soRevMap[so.oid] = items;
+      }
+    });
+
+    linkedPOs.forEach(po => {
+      if (['部分到貨', '已到貨', '正常'].includes(po.status)) {
+        const items = [];
+        for (let d = 1; d < detVals.length; d++) {
+          if (String(detVals[d][0] || '').trim() === po.oid) {
+            const sku = String(detVals[d][1] || '').trim();
+            const q = (po.status === '部分到貨' || po.status === '已到貨')
+              ? (Number(detVals[d][11]) || 0)
+              : (Number(detVals[d][6]) || 0);
+            if (q > 0) {
+              items.push({ sku: sku, qty: q });
+              netDeltaBySku[sku] = (netDeltaBySku[sku] || 0) - q; // 進貨作廢(廠退) 扣回庫存
+            }
+          }
+        }
+        poRevMap[po.oid] = items;
+      }
+    });
+
+    const catSheet = ss.getSheetByName(SHEET_CATALOG);
+    const catVals = catSheet.getDataRange().getValues();
+    const stockMap = {};
+    const nameMap = {};
+    for (let k = 1; k < catVals.length; k++) {
+      const s = String(catVals[k][0]).trim();
+      stockMap[s] = Number(catVals[k][14]) || 0;
+      nameMap[s] = catVals[k][8];
+    }
+    Object.keys(netDeltaBySku).forEach(s => {
+      const afterStock = (stockMap[s] || 0) + netDeltaBySku[s];
+      if (afterStock < 0) {
+        throw new Error(`無法連動作廢：商品「${nameMap[s] || s}」沖銷後庫存將不足（現有 ${stockMap[s] || 0}，淨變動 ${netDeltaBySku[s]}）`);
+      }
+    });
+
+    // 先作廢銷貨單（加回庫存），再作廢進貨單（扣回庫存）
+    linkedSOs.forEach(so => {
+      if (soRevMap[so.oid] && soRevMap[so.oid].length > 0) {
+        applyStockMovement(ss, so.oid, '客退', soRevMap[so.oid], `[連動作廢 ${orderId}] ${reason}`);
+      }
+      orderSheet.getRange(so.rowIdx + 1, 7).setValue('作廢');
+      orderSheet.getRange(so.rowIdx + 1, 6).setValue(`${so.oldNote} [連動作廢:${orderId}/${reason}]`.trim());
+    });
+    linkedPOs.forEach(po => {
+      if (poRevMap[po.oid] && poRevMap[po.oid].length > 0) {
+        applyStockMovement(ss, po.oid, '廠退', poRevMap[po.oid], `[連動作廢 ${orderId}] ${reason}`);
+      }
+      orderSheet.getRange(po.rowIdx + 1, 7).setValue('作廢');
+      orderSheet.getRange(po.rowIdx + 1, 6).setValue(`${po.oldNote} [連動作廢:${orderId}/${reason}]`.trim());
+    });
+  }
 
   const oldNote = String(orderData[orderRowIdx][5] || '');
 

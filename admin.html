@@ -3034,8 +3034,21 @@
     async function openReceivePOModal(orderId) {
         showLoading(`正在讀取進貨單 ${orderId} 明細...`);
         try {
-            const details = await apiGet({ action: 'getOrderDetail', orderId });
-            if (!details.length) { alert('此進貨單無明細'); return; }
+            const rawDetails = await apiGet({ action: 'getOrderDetail', orderId });
+            if (!rawDetails.length) { alert('此進貨單無明細'); return; }
+            // 同 SKU 明細合併加總，避免多列重複入庫
+            const mergedMap = {};
+            const details = [];
+            rawDetails.forEach(d => {
+                const sku = String(d.sku || '').trim();
+                if (!mergedMap[sku]) {
+                    mergedMap[sku] = { ...d, sku, qty: Number(d.qty) || 0, receivedQty: Number(d.receivedQty) || 0 };
+                    details.push(mergedMap[sku]);
+                } else {
+                    mergedMap[sku].qty += Number(d.qty) || 0;
+                    mergedMap[sku].receivedQty += Number(d.receivedQty) || 0;
+                }
+            });
             activeReceivePO = { orderId, details };
             document.getElementById('recv-po-title').innerText = `📦 進貨單到貨入庫：${orderId}`;
             document.getElementById('recv-po-note').value = '';
@@ -3747,6 +3760,12 @@
 
         if (!publisher || !version || !subject || !category || !name) {
             alert('請完整填寫「出版社」、「適用版本」、「科目」、「商品類別」與「完整書名」！');
+            return;
+        }
+        const cleanBc = barcode.replace(/-/g, '');
+        if (cleanBc && (cleanBc.length < 7 || cleanBc.length > 14 || !/^[A-Za-z0-9]+$/.test(cleanBc))) {
+            alert(`條碼格式或長度不正確（${cleanBc}），須為 7～14 碼英數字！`);
+            document.getElementById('nb-barcode').focus();
             return;
         }
 
