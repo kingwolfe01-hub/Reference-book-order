@@ -1,21 +1,78 @@
 /**
- * 國小參考書進銷存系統 - Google Apps Script 後端 API (支援買家線上訂單)
+ * 國小參考書 訂購與進銷管理系統 - Google Apps Script 後端 API (完整正式版 - 含自動寄送 PDF 電子收據)
  */
 
-const SHEET_CATALOG = '統一商品主檔';
-const SHEET_ORDERS  = '單據主表';
-const SHEET_DETAILS = '單據明細表';
-const SHEET_LOGS    = '庫存異動日誌';
+const SHEET_CATALOG    = '統一商品主檔';
+const SHEET_ORDERS     = '單據主表';
+const SHEET_DETAILS    = '單據明細表';
+const SHEET_INV_LOG    = '庫存異動日誌';
+const DEFAULT_ADMIN_PW = '7777';
+const STORE_BCC_EMAIL  = 'kingwolfe01@gmail.com'; // 同步密件副本通知書坊（不需通知可改為 ''）
+
+// ================= 管理員密碼與 Token 驗證 =================
+
+function getConfiguredAdminPassword() {
+  const props = PropertiesService.getScriptProperties();
+  let pw = props.getProperty('ADMIN_PASSWORD');
+  if (!pw) {
+    props.setProperty('ADMIN_PASSWORD', DEFAULT_ADMIN_PW);
+    pw = DEFAULT_ADMIN_PW;
+  }
+  return pw;
+}
+
+function handleAdminLogin(payload) {
+  const inputPw = String((payload && payload.password) || '').trim();
+  const realPw = getConfiguredAdminPassword();
+  if (!inputPw || inputPw !== realPw) {
+    return { success: false, error: '管理員密碼錯誤' };
+  }
+  const token = 'TOK-' + Utilities.getUuid();
+  CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, 'VALID', 21600); // 6小時有效
+  return { success: true, token: token };
+}
+
+function isValidAdminToken(token) {
+  const t = String(token || '').trim();
+  if (!t) return false;
+  return CacheService.getScriptCache().get('ADMIN_TOKEN_' + t) === 'VALID';
+}
+
+function requireAdminAuth(token) {
+  if (!isValidAdminToken(token)) {
+    return { success: false, unauthorized: true, error: '管理員登入已過期或未授權，請重新登入' };
+  }
+  return null;
+}
+
+// ================= HTTP 入口路由 =================
 
 function doGet(e) {
   try {
-    const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'getCatalog';
+    const p = (e && e.parameter) ? e.parameter : {};
+    const action = p.action || 'getCatalog';
     let result = {};
-    if (action === 'getCatalog') result = { success: true, data: getCatalogData() };
-    else if (action === 'getOrders') result = { success: true, data: getOrdersData() };
-    else if (action === 'getOrderDetail') result = { success: true, data: getOrderDetailData(e.parameter.orderId || '') };
-    else if (action === 'getLogs') result = { success: true, data: getLogsData(200) };
-    else result = { success: false, error: '未知的 action: ' + action };
+
+    if (action === 'getCatalog') {
+      // 公開接口：僅回傳前台銷售書目，絕不回傳進貨折數與進貨單價
+      result = { success: true, data: getPublicCatalogData() };
+    } else if (action === 'getAdminCatalog') {
+      const authErr = requireAdminAuth(p.adminToken);
+      if (authErr) return jsonResponse(authErr);
+      result = { success: true, data: getAdminCatalogData() };
+    } else if (action === 'getOrders') {
+      const authErr = requireAdminAuth(p.adminToken);
+      if (authErr) return jsonResponse(authErr);
+      result = { success: true, data: getOrdersData() };
+    } else if (action === 'getOrdersByEmail') {
+      // 雙重驗證：必須同時核對 Email 與連絡電話（完整或末 4 碼）
+      result = { success: true, data: getOrdersByEmailAndPhoneData(p.email || '', p.phone || '') };
+    } else if (action === 'getOrderDetail') {
+      result = getOrderDetailAuthorized(p.orderId || '', p.adminToken || '', p.email || '', p.phone || '');
+    } else {
+      result = { success: false, error: '未知的 action: ' + action };
+    }
+
     return jsonResponse(result);
   } catch (err) {
     return jsonResponse({ success: false, error: err.message });
@@ -30,12 +87,24 @@ function doPost(e) {
     const action = payload.action;
     let result = {};
 
-    if (action === 'submitOrder') result = handleSubmitOrder(payload);
-    else if (action === 'submitOnlineOrder') result = handleSubmitOnlineOrder(payload);
-    else if (action === 'confirmOrder') result = handleConfirmOrder(payload);
-    else if (action === 'voidOrder') result = handleVoidOrder(payload);
-    else if (action === 'stocktake') result = handleStocktake(payload);
-    else result = { success: false, error: '未知的 POST action: ' + action };
+    if (action === 'loginAdmin') {
+      result = handleAdminLogin(payload);
+    } else if (action === 'submitOnlineOrder') {
+      result = handleSubmitOnlineOrder(payload);
+    } else {
+      // 以下所有操作皆強制驗證管理員 Token
+      const authErr = requireAdminAuth(payload.adminToken);
+      if (authErr) return jsonResponse(authErr);
+
+      if (action === 'submitOrder') result = handleSubmitOrder(payload);
+      else if (action === 'voidOrder') result = handleVoidOrder(payload);
+      else if (action === 'markArrived') result = handleMarkArrived(payload);
+      else if (action === 'updatePaymentStatus') result = handleUpdatePaymentStatus(payload);
+      else if (action === 'batchUpdatePaymentStatus') result = handleBatchUpdatePaymentStatus(payload);
+      else if (action === 'updateCatalogBatch') result = handleUpdateCatalogBatch(payload);
+      else if (action === 'addCatalogItem') result = handleAddCatalogItem(payload);
+      else result = { success: false, error: '未知的 POST action: ' + action };
+    }
 
     return jsonResponse(result);
   } catch (err) {
@@ -50,9 +119,115 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ================= 讀取函式 =================
+// ================= 電話驗證輔助函式（防吃零寬容比對） =================
 
-function getCatalogData() {
+function normalizePhoneDigits(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  // 若為 9 碼且以 9 開頭（台灣手機 09xxxxxxxx 被試算表吃掉開頭 0），自動補回 0
+  if (digits.length === 9 && digits.startsWith('9')) {
+    digits = '0' + digits;
+  }
+  return digits;
+}
+
+function verifyPhoneMatch(storedPhone, inputPhone) {
+  const sDigits = normalizePhoneDigits(storedPhone);
+  const iDigits = normalizePhoneDigits(inputPhone);
+  if (!sDigits || iDigits.length < 4) return false;
+  if (sDigits === iDigits) return true;
+  if (iDigits.length === 4 && sDigits.endsWith(iDigits)) return true;
+  return false;
+}
+
+// ================= 自動進度對帳校正 =================
+
+function reconcileOrderStatuses(orderSheet) {
+  if (!orderSheet || orderSheet.getLastRow() <= 1) return;
+  const values = orderSheet.getDataRange().getValues();
+
+  const poListMap = {};
+  const soMap = {};
+
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][0] || '').trim();
+    const type = String(values[i][2] || '').trim();
+    const target = String(values[i][3] || '');
+    const note = String(values[i][5] || '');
+    const status = String(values[i][6] || '').trim();
+
+    if (status === '作廢' || status === '已取消') continue;
+
+    const match = (`${note} ${target}`).match(/WEB-\d{8}-\d{6}/);
+    if (!match) continue;
+    const webId = match[0];
+
+    if (type === '進貨') {
+      if (!poListMap[webId]) poListMap[webId] = [];
+      if (!poListMap[webId].includes(id)) poListMap[webId].push(id);
+    }
+    if (type === '銷貨') soMap[webId] = id;
+  }
+
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][0] || '').trim();
+    const type = String(values[i][2] || '').trim();
+    const oldNote = String(values[i][5] || '').trim();
+    const curStatus = String(values[i][6] || '').trim();
+
+    if (type !== '線上訂單' || curStatus === '作廢' || curStatus === '已取消') continue;
+
+    let targetStatus = '待處理';
+    if (soMap[id]) {
+      targetStatus = '已出貨';
+    } else if (curStatus === '已到貨' && poListMap[id] && poListMap[id].length > 0) {
+      targetStatus = '已到貨';
+    } else if (poListMap[id] && poListMap[id].length > 0) {
+      targetStatus = '已叫貨';
+    }
+
+    let newNote = oldNote;
+    if (poListMap[id]) {
+      poListMap[id].forEach(poId => {
+        if (!newNote.includes(poId)) {
+          newNote = `${newNote} [已轉進貨 ${poId}]`.trim();
+        }
+      });
+    }
+    if (soMap[id] && !newNote.includes(soMap[id])) {
+      newNote = `${newNote} [已轉銷貨 ${soMap[id]}]`.trim();
+    }
+
+    if (curStatus !== targetStatus) {
+      orderSheet.getRange(i + 1, 7).setValue(targetStatus);
+    }
+    if (newNote !== oldNote) {
+      orderSheet.getRange(i + 1, 6).setValue(newNote);
+    }
+  }
+}
+
+// ================= 讀取函式（公開與管理權限分離） =================
+
+function getPublicCatalogData() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CATALOG);
+  const values = sheet.getDataRange().getDisplayValues();
+  if (values.length <= 1) return [];
+  const list = [];
+  for (let i = 1; i < values.length; i++) {
+    const r = values[i];
+    if (!r[0]) continue;
+    list.push({
+      sku: r[0], semester: r[1], publisher: r[2], version: r[3],
+      grade: r[4], subject: r[5], category: r[6], target: r[7],
+      name: r[8],
+      price: Number(String(r[13] || '0').replace(/,/g, '')) || 0,
+      discount: Number(r[17]) || 100
+    });
+  }
+  return list;
+}
+
+function getAdminCatalogData() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CATALOG);
   const values = sheet.getDataRange().getDisplayValues();
   if (values.length <= 1) return [];
@@ -64,84 +239,325 @@ function getCatalogData() {
       sku: r[0], semester: r[1], publisher: r[2], version: r[3],
       grade: r[4], subject: r[5], category: r[6], target: r[7],
       name: r[8], pubCode: r[9], barcode: r[10], subBarcode: r[11],
-      taxType: r[12], price: Number(r[13]) || 0, stock: Number(r[14]) || 0,
-      safeStock: Number(r[15]) || 0, note: r[16] || ''
+      taxType: r[12],
+      price: Number(String(r[13] || '0').replace(/,/g, '')) || 0,
+      currentStock: Number(String(r[14] || '0').replace(/,/g, '')) || 0,
+      safeStock: Number(String(r[15] || '0').replace(/,/g, '')) || 0,
+      note: r[16] || '',
+      discount: Number(r[17]) || 100,
+      purchaseDiscount: r[18] !== '' ? (Number(r[18]) || 100) : '',
+      purchasePrice: Number(String(r[19] || '0').replace(/,/g, '')) || 0
     });
   }
   return list;
 }
 
+function buildProfitByOrderMap(ss) {
+  const catSheet = ss.getSheetByName(SHEET_CATALOG);
+  const detSheet = ss.getSheetByName(SHEET_DETAILS);
+  const costMap = {};
+  if (catSheet && catSheet.getLastRow() > 1) {
+    const catVals = catSheet.getDataRange().getDisplayValues();
+    for (let i = 1; i < catVals.length; i++) {
+      costMap[String(catVals[i][0])] = Number(String(catVals[i][19] || '0').replace(/,/g, '')) || 0;
+    }
+  }
+  const orderCostMap = {};
+  if (detSheet && detSheet.getLastRow() > 1) {
+    const detVals = detSheet.getDataRange().getDisplayValues();
+    for (let i = 1; i < detVals.length; i++) {
+      const oid = String(detVals[i][0] || '').trim();
+      const sku = String(detVals[i][1] || '').trim();
+      const qty = Number(detVals[i][6]) || 0;
+      if (!oid) continue;
+      orderCostMap[oid] = (orderCostMap[oid] || 0) + ((costMap[sku] || 0) * qty);
+    }
+  }
+  return orderCostMap;
+}
+
+function parseOrderRow(r, orderCostMap) {
+  const orderId = r[0];
+  const targetName = r[3] || '';
+  const customerName = targetName.includes(' (') ? targetName.split(' (')[0] : targetName;
+  const finalTotal = Number(String(r[8] || '0').replace(/,/g, '')) || 0;
+  const estCost = (orderCostMap && orderCostMap[orderId]) ? orderCostMap[orderId] : 0;
+  const estProfit = (finalTotal > 0 && estCost > 0) ? (finalTotal - estCost) : 0;
+
+  return {
+    orderId: orderId,
+    dateTime: r[1],
+    type: r[2],
+    targetName: targetName,
+    customerName: customerName,
+    totalQty: Number(r[4]) || 0,
+    note: r[5],
+    status: r[6],
+    origTotal: Number(String(r[7] || '0').replace(/,/g, '')) || 0,
+    finalTotal: finalTotal,
+    contactPerson: r[9] || '',
+    phone: r[10] || '',
+    email: r[11] || '',
+    paymentStatus: r[12] || '',
+    estCost: estCost,
+    estProfit: estProfit
+  };
+}
+
 function getOrdersData() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_ORDERS);
   if (!sheet || sheet.getLastRow() <= 1) return [];
+  reconcileOrderStatuses(sheet);
+  const orderCostMap = buildProfitByOrderMap(ss);
   const values = sheet.getDataRange().getDisplayValues();
   const list = [];
   for (let i = values.length - 1; i >= 1; i--) {
     const r = values[i];
     if (!r[0]) continue;
-    list.push({
-      orderId: r[0], dateTime: r[1], type: r[2], targetName: r[3],
-      totalQty: Number(r[4]) || 0, note: r[5], status: r[6]
-    });
+    list.push(parseOrderRow(r, orderCostMap));
   }
   return list;
 }
 
-function getOrderDetailData(orderId) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_DETAILS);
+function getOrdersByEmailAndPhoneData(email, phone) {
+  const targetEmail = String(email || '').trim().toLowerCase();
+  const targetPhone = String(phone || '').trim();
+  if (!targetEmail || !targetEmail.includes('@') || targetPhone.replace(/\D/g, '').length < 4) {
+    return [];
+  }
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
   if (!sheet || sheet.getLastRow() <= 1) return [];
+  reconcileOrderStatuses(sheet);
+
   const values = sheet.getDataRange().getDisplayValues();
-  const items = [];
-  for (let i = 1; i < values.length; i++) {
+  const list = [];
+  for (let i = values.length - 1; i >= 1; i--) {
     const r = values[i];
+    if (!r[0]) continue;
+    const rowType = String(r[2] || '').trim();
+    const rowEmail = String(r[11] || '').trim().toLowerCase();
+    const rowPhone = String(r[10] || '').trim();
+    if (rowType === '線上訂單' && rowEmail === targetEmail && verifyPhoneMatch(rowPhone, targetPhone)) {
+      list.push(parseOrderRow(r, null));
+    }
+  }
+  return list;
+}
+
+function getOrderDetailAuthorized(orderId, adminToken, email, phone) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
+  const detailSheet = ss.getSheetByName(SHEET_DETAILS);
+  if (!orderSheet || !detailSheet || orderSheet.getLastRow() <= 1) {
+    return { success: true, data: [] };
+  }
+
+  const isAdmin = isValidAdminToken(adminToken);
+  const orderVals = orderSheet.getDataRange().getDisplayValues();
+  let targetOrderRow = null;
+
+  const linkedPoIds = [];
+  const linkedSoIds = [];
+
+  for (let i = 1; i < orderVals.length; i++) {
+    const r = orderVals[i];
+    const oid = String(r[0] || '').trim();
+    const type = String(r[2] || '').trim();
+    const target = String(r[3] || '');
+    const note = String(r[5] || '');
+    const status = String(r[6] || '').trim();
+
+    if (oid === orderId) targetOrderRow = r;
+
+    if (orderId.startsWith('WEB-') && status !== '作廢' && status !== '已取消') {
+      if ((`${note} ${target}`).includes(orderId)) {
+        if (type === '進貨') linkedPoIds.push(oid);
+        if (type === '銷貨') linkedSoIds.push(oid);
+      }
+    }
+  }
+
+  if (!targetOrderRow) {
+    return { success: false, error: '找不到指定的單據編號' };
+  }
+
+  if (!isAdmin) {
+    const rowType = String(targetOrderRow[2] || '').trim();
+    const rowEmail = String(targetOrderRow[11] || '').trim().toLowerCase();
+    const rowPhone = String(targetOrderRow[10] || '').trim();
+    if (rowType !== '線上訂單' ||
+        rowEmail !== String(email || '').trim().toLowerCase() ||
+        !verifyPhoneMatch(rowPhone, phone)) {
+      return { success: false, unauthorized: true, error: '訂單驗證失敗，請確認 Email 與連絡電話是否正確' };
+    }
+  }
+
+  const detVals = detailSheet.getDataRange().getDisplayValues();
+  const poQtyBySku = {};
+  const soQtyBySku = {};
+
+  if (orderId.startsWith('WEB-')) {
+    for (let i = 1; i < detVals.length; i++) {
+      const oid = String(detVals[i][0] || '').trim();
+      const sku = String(detVals[i][1] || '').trim();
+      const qty = Number(detVals[i][6]) || 0;
+      if (linkedPoIds.includes(oid)) poQtyBySku[sku] = (poQtyBySku[sku] || 0) + qty;
+      if (linkedSoIds.includes(oid)) soQtyBySku[sku] = (soQtyBySku[sku] || 0) + qty;
+    }
+  }
+
+  const items = [];
+  for (let i = 1; i < detVals.length; i++) {
+    const r = detVals[i];
     if (r[0] === orderId) {
+      const sku = r[1];
+      const qty = Number(r[6]) || 0;
+      const price = Number(String(r[7] || '0').replace(/,/g, '')) || 0;
+      const discount = Number(r[8]) || 100;
+      const unitPrice = r[9] !== '' ? (Number(String(r[9]).replace(/,/g, '')) || 0) : Math.round(price * discount / 100);
+      const subTotal = r[10] !== '' ? (Number(String(r[10]).replace(/,/g, '')) || 0) : (unitPrice * qty);
       items.push({
-        orderId: r[0], sku: r[1], publisher: r[2], grade: r[3],
-        subject: r[4], name: r[5], qty: Number(r[6]) || 0, price: Number(r[7]) || 0
+        orderId: r[0], sku: sku, publisher: r[2], grade: r[3],
+        subject: r[4], name: r[5], qty: qty, price: price,
+        discount: discount, unitPrice: unitPrice, subTotal: subTotal,
+        convertedPoQty: poQtyBySku[sku] || 0,
+        convertedSoQty: soQtyBySku[sku] || 0
       });
     }
   }
-  return items;
+  return { success: true, data: items };
 }
 
-function getLogsData(limit) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOGS);
-  if (!sheet || sheet.getLastRow() <= 1) return [];
-  const values = sheet.getDataRange().getDisplayValues();
-  const list = [];
-  const start = Math.max(1, values.length - limit);
-  for (let i = values.length - 1; i >= start; i--) {
-    const r = values[i];
-    list.push({
-      time: r[0], orderId: r[1], type: r[2], sku: r[3], name: r[4],
-      beforeStock: Number(r[5]) || 0, delta: Number(r[6]) || 0,
-      afterStock: Number(r[7]) || 0, note: r[8]
-    });
+// ================= 庫存異動與日誌引擎 =================
+
+function applyStockMovement(ss, orderId, moveType, itemsWithQty, memo) {
+  const signMap = { '進貨': 1, '客退': 1, '銷貨': -1, '廠退': -1 };
+  const sign = signMap[moveType];
+  if (!sign) return;
+
+  const catSheet = ss.getSheetByName(SHEET_CATALOG);
+  const logSheet = ss.getSheetByName(SHEET_INV_LOG);
+  if (!catSheet) return;
+
+  const catVals = catSheet.getDataRange().getValues();
+  const rowMap = {};
+  for (let i = 1; i < catVals.length; i++) {
+    rowMap[String(catVals[i][0]).trim()] = i;
   }
-  return list;
+
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+  const logRows = [];
+
+  itemsWithQty.forEach(it => {
+    const idx = rowMap[String(it.sku || '').trim()];
+    if (idx === undefined) return;
+    const beforeQty = Number(catVals[idx][14]) || 0;
+    const delta = sign * (Number(it.qty) || 0);
+    const afterQty = beforeQty + delta;
+
+    catSheet.getRange(idx + 1, 15).setValue(afterQty);
+    catVals[idx][14] = afterQty;
+
+    logRows.push([
+      nowStr, orderId, moveType, it.sku, catVals[idx][8],
+      beforeQty, delta, afterQty, memo || ''
+    ]);
+  });
+
+  if (logSheet && logRows.length > 0) {
+    logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length)
+      .setValues(logRows);
+  }
 }
 
-// ================= 寫入與庫存運算 =================
+// ================= 寫入與商品主檔維護 =================
 
 function generateOrderId(type) {
   const prefixMap = {
-    '銷貨': 'SO', '進貨': 'PO', '客退': 'CR',
-    '客退(報廢)': 'CS', '廠退': 'PR', '盤點': 'ST', '線上訂單': 'WEB'
+    '銷貨': 'SO', '進貨': 'PO', '客退': 'CR', '廠退': 'PR', '線上訂單': 'WEB'
   };
   const prefix = prefixMap[type] || 'TX';
   const now = new Date();
   return `${prefix}-${Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMdd-HHmmss')}`;
 }
 
-/** 買家前台送出線上訂單（狀態：待處理，先不扣庫存） */
+function buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, allowCustomUnitPrice) {
+  let totalQty = 0;
+  let origTotal = 0;
+  let finalTotal = 0;
+  const detailRows = [];
+  const stockItems = [];
+
+  items.forEach(item => {
+    let qty = parseInt(item.qty, 10) || 0;
+    if (qty <= 0) return;
+    if (qty > 999) throw new Error('單品項單次數量不可超過 999 本');
+
+    const rowIdx = skuMap[item.sku];
+    if (rowIdx === undefined) throw new Error('找不到商品編號: ' + item.sku);
+    const row = catData[rowIdx];
+
+    const price = Math.max(0, Number(row[13]) || 0);
+    const defaultDisc = isPurchase
+      ? (row[18] !== '' ? (Number(row[18]) || 100) : 100)
+      : (Number(row[17]) || 100);
+
+    let disc = defaultDisc;
+    if (allowCustomUnitPrice && item.discount !== undefined) {
+      const d = Number(item.discount);
+      if (d >= 1 && d <= 100) disc = d;
+    }
+
+    let unitPrice = 0;
+    if (allowCustomUnitPrice && item.unitPrice !== undefined && Number(item.unitPrice) > 0) {
+      unitPrice = Math.min(9999, Math.round(Number(item.unitPrice)));
+    } else if (isPurchase && price <= 0 && Number(row[19]) > 0) {
+      unitPrice = Number(row[19]);
+    } else {
+      unitPrice = Math.round(price * disc / 100);
+    }
+
+    const subTotal = unitPrice * qty;
+
+    totalQty += qty;
+    origTotal += price * qty;
+    finalTotal += subTotal;
+
+    detailRows.push([
+      orderId, item.sku, row[2], row[4], row[5], row[8],
+      qty, price, disc, unitPrice, subTotal
+    ]);
+    stockItems.push({ sku: item.sku, qty: qty });
+  });
+
+  return { totalQty, origTotal, finalTotal, detailRows, stockItems };
+}
+
 function handleSubmitOnlineOrder(payload) {
+  const reqId = String(payload.requestId || '').trim();
+  const cache = CacheService.getScriptCache();
+  if (reqId) {
+    const cached = cache.get('IDEMP_' + reqId);
+    if (cached) return JSON.parse(cached);
+  }
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const catSheet = ss.getSheetByName(SHEET_CATALOG);
   const orderSheet = ss.getSheetByName(SHEET_ORDERS);
   const detailSheet = ss.getSheetByName(SHEET_DETAILS);
 
-  const targetName = payload.targetName || '';
-  const note = payload.note || '';
+  const customerName = String(payload.customerName || '').trim();
+  const contactPerson = String(payload.contactPerson || '').trim();
+  const phone = String(payload.phone || '').trim();
+  const email = String(payload.email || '').trim();
+  if (!customerName || !contactPerson || !phone || !email.includes('@')) {
+    throw new Error('客戶名稱、聯絡人、連絡電話與正確 Email 為必填欄位');
+  }
+
+  const targetName = `${customerName} (${contactPerson} / ${phone})`;
+  const note = String(payload.note || '').trim();
   const items = payload.items || [];
   if (!items.length) throw new Error('訂單明細不可為空');
 
@@ -152,89 +568,63 @@ function handleSubmitOnlineOrder(payload) {
   const skuMap = {};
   for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
 
-  let totalQty = 0;
-  const detailRows = [];
-  items.forEach(item => {
-    const qty = Number(item.qty) || 0;
-    if (qty <= 0) return;
-    const rowIdx = skuMap[item.sku];
-    if (rowIdx === undefined) throw new Error('找不到商品編號: ' + item.sku);
-    const row = catData[rowIdx];
-    totalQty += qty;
-    detailRows.push([orderId, item.sku, row[2], row[4], row[5], row[8], qty, Number(row[13]) || 0]);
-  });
+  const built = buildOrderRowsAndTotals(orderId, items, catData, skuMap, false, false);
+  if (built.totalQty <= 0) throw new Error('訂購總本數必須大於 0');
 
-  orderSheet.appendRow([orderId, nowStr, '線上訂單', targetName, totalQty, note, '待處理']);
-  if (detailRows.length > 0) {
-    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, detailRows.length, detailRows[0].length).setValues(detailRows);
+  // 先設 K 欄純文字格式，再用單引號防吃零寫入，確保手機開頭 0 絕不消失
+  const newRowIndex = orderSheet.getLastRow() + 1;
+  orderSheet.getRange(newRowIndex, 11).setNumberFormat('@');
+  orderSheet.getRange(newRowIndex, 1, 1, 13).setValues([[
+    orderId, nowStr, '線上訂單', targetName,
+    built.totalQty, note, '待處理', built.origTotal, built.finalTotal,
+    contactPerson, "'" + phone, email, '未收款'
+  ]]);
+
+  if (built.detailRows.length > 0) {
+    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, built.detailRows.length, built.detailRows[0].length)
+      .setValues(built.detailRows);
   }
-  return { success: true, orderId: orderId, dateTime: nowStr, totalQty: totalQty };
-}
 
-/** 管理員後台確認出貨（正式扣減庫存並改為「已出貨」） */
-function handleConfirmOrder(payload) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const catSheet = ss.getSheetByName(SHEET_CATALOG);
-  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
-  const logSheet = ss.getSheetByName(SHEET_LOGS);
-
-  const orderId = payload.orderId;
-  const orderData = orderSheet.getDataRange().getValues();
-  let orderRowIdx = -1;
-  let targetName = '';
-  for (let i = 1; i < orderData.length; i++) {
-    if (String(orderData[i][0]) === orderId) {
-      if (String(orderData[i][6]) !== '待處理') throw new Error('此訂單狀態不是「待處理」，無法重複出貨');
-      orderRowIdx = i;
-      targetName = String(orderData[i][3]);
-      break;
-    }
+  // 自動寄送電子收據與 PDF 附件（包在 try/catch 內，寄信異常不影響訂單成立）
+  let emailSent = false;
+  try {
+    sendOnlineOrderReceiptEmail(orderId, nowStr, payload, catData);
+    emailSent = true;
+  } catch (mailErr) {
+    Logger.log('寄送收據 Email 失敗：' + mailErr.message);
   }
-  if (orderRowIdx === -1) throw new Error('找不到單號: ' + orderId);
 
-  const items = getOrderDetailData(orderId);
-  const catData = catSheet.getDataRange().getValues();
-  const skuMap = {};
-  for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
-
-  const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
-  const logRows = [];
-
-  items.forEach(item => {
-    const rowIdx = skuMap[item.sku];
-    if (rowIdx === undefined) return;
-    const beforeStock = Number(catData[rowIdx][14]) || 0;
-    const delta = -item.qty;
-    const afterStock = beforeStock + delta;
-    catData[rowIdx][14] = afterStock;
-    logRows.push([nowStr, orderId, '線上出貨', item.sku, item.name, beforeStock, delta, afterStock, `確認出貨：${targetName}`]);
-  });
-
-  const stockCol = catData.slice(1).map(r => [r[14]]);
-  catSheet.getRange(2, 15, stockCol.length, 1).setValues(stockCol);
-  orderSheet.getRange(orderRowIdx + 1, 7).setValue('已出貨');
-  if (logRows.length > 0) {
-    logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
-  }
-  return { success: true, orderId: orderId };
+  const resObj = {
+    success: true, orderId: orderId, dateTime: nowStr,
+    totalQty: built.totalQty, origTotal: built.origTotal, finalTotal: built.finalTotal,
+    emailSent: emailSent
+  };
+  if (reqId) cache.put('IDEMP_' + reqId, JSON.stringify(resObj), 600);
+  return resObj;
 }
 
 function handleSubmitOrder(payload) {
+  const reqId = String(payload.requestId || '').trim();
+  const cache = CacheService.getScriptCache();
+  if (reqId) {
+    const cached = cache.get('IDEMP_' + reqId);
+    if (cached) return JSON.parse(cached);
+  }
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const catSheet = ss.getSheetByName(SHEET_CATALOG);
   const orderSheet = ss.getSheetByName(SHEET_ORDERS);
   const detailSheet = ss.getSheetByName(SHEET_DETAILS);
-  const logSheet = ss.getSheetByName(SHEET_LOGS);
 
   const type = payload.type;
-  const targetName = payload.targetName || '';
-  const note = payload.note || '';
+  const isPurchase = (type === '進貨' || type === '廠退');
+  const targetName = String(payload.targetName || '').trim();
+  const note = String(payload.note || '').trim();
   const items = payload.items || [];
-  if (!items.length) throw new Error('明細不可為空');
+  const noteMatch = (`${note} ${targetName}`).match(/WEB-\d{8}-\d{6}/);
+  const effectiveSourceId = payload.sourceOrderId || (noteMatch ? noteMatch[0] : '');
 
-  let multiplier = 0;
-  if (type === '進貨' || type === '客退') multiplier = 1;
-  else if (type === '銷貨' || type === '廠退') multiplier = -1;
+  if (!items.length) throw new Error('明細不可為空');
 
   const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
   const orderId = generateOrderId(type);
@@ -243,135 +633,377 @@ function handleSubmitOrder(payload) {
   const skuMap = {};
   for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
 
-  let totalQty = 0;
-  const detailRows = [];
-  const logRows = [];
-  const updatedStocks = {};
+  const built = buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, true);
+  if (built.totalQty <= 0) throw new Error('單據總本數必須大於 0');
 
-  items.forEach(item => {
-    const qty = Number(item.qty) || 0;
-    if (qty <= 0) return;
-    const rowIdx = skuMap[item.sku];
-    if (rowIdx === undefined) throw new Error('找不到商品編號: ' + item.sku);
-    const row = catData[rowIdx];
-    const beforeStock = Number(row[14]) || 0;
-    const delta = qty * multiplier;
-    const afterStock = beforeStock + delta;
+  const finalNote = (effectiveSourceId && !note.includes(effectiveSourceId))
+    ? `${note} [關聯 ${effectiveSourceId}]`.trim()
+    : note;
 
-    catData[rowIdx][14] = afterStock;
-    updatedStocks[item.sku] = afterStock;
-    totalQty += qty;
+  let defaultPay = '';
+  if (type === '銷貨') defaultPay = '未收款';
+  else if (type === '進貨') defaultPay = '未付款';
 
-    detailRows.push([orderId, item.sku, row[2], row[4], row[5], row[8], qty, Number(row[13]) || 0]);
-    logRows.push([nowStr, orderId, type, item.sku, row[8], beforeStock, delta, afterStock, `${targetName}${note ? ' / ' + note : ''}`]);
+  orderSheet.appendRow([
+    orderId, nowStr, type, targetName,
+    built.totalQty, finalNote, '正常', built.origTotal, built.finalTotal,
+    '', '', '', defaultPay
+  ]);
+  if (built.detailRows.length > 0) {
+    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, built.detailRows.length, built.detailRows[0].length)
+      .setValues(built.detailRows);
+  }
+
+  applyStockMovement(ss, orderId, type, built.stockItems, `${targetName}${finalNote ? ' / ' + finalNote : ''}`);
+
+  reconcileOrderStatuses(orderSheet);
+  const resObj = {
+    success: true, orderId: orderId, dateTime: nowStr,
+    totalQty: built.totalQty, origTotal: built.origTotal, finalTotal: built.finalTotal
+  };
+  if (reqId) cache.put('IDEMP_' + reqId, JSON.stringify(resObj), 600);
+  return resObj;
+}
+
+function handleMarkArrived(payload) {
+  const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const orderId = String(payload.orderId || '').trim();
+  const orderData = orderSheet.getDataRange().getValues();
+  for (let i = 1; i < orderData.length; i++) {
+    if (String(orderData[i][0]).trim() === orderId) {
+      const oldNote = String(orderData[i][5] || '').trim();
+      const nowShort = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd HH:mm');
+      orderSheet.getRange(i + 1, 7).setValue('已到貨');
+      if (!oldNote.includes('已到貨')) {
+        orderSheet.getRange(i + 1, 6).setValue(`${oldNote} [已到貨 ${nowShort}]`.trim());
+      }
+      return { success: true, orderId: orderId };
+    }
+  }
+  throw new Error('找不到單號: ' + orderId);
+}
+
+function handleUpdatePaymentStatus(payload) {
+  const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const orderId = String(payload.orderId || '').trim();
+  const paymentStatus = String(payload.paymentStatus || '').trim();
+  const orderData = orderSheet.getDataRange().getValues();
+  for (let i = 1; i < orderData.length; i++) {
+    if (String(orderData[i][0]).trim() === orderId) {
+      orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
+      return { success: true, orderId: orderId, paymentStatus: paymentStatus };
+    }
+  }
+  throw new Error('找不到單號: ' + orderId);
+}
+
+function handleBatchUpdatePaymentStatus(payload) {
+  const orderSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+  const orderIds = payload.orderIds || [];
+  const paymentStatus = String(payload.paymentStatus || '').trim();
+  const appendDateNote = Boolean(payload.appendDateNote);
+  if (!orderIds.length) return { success: true, count: 0 };
+
+  const idSet = {};
+  orderIds.forEach(id => { idSet[String(id || '').trim()] = true; });
+
+  const orderData = orderSheet.getDataRange().getValues();
+  const dateTag = '[已收款 ' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MM/dd') + ']';
+  let updatedCount = 0;
+
+  for (let i = 1; i < orderData.length; i++) {
+    const oid = String(orderData[i][0] || '').trim();
+    if (!idSet[oid]) continue;
+
+    orderSheet.getRange(i + 1, 13).setValue(paymentStatus);
+    if (appendDateNote && paymentStatus === '已收款') {
+      const oldNote = String(orderData[i][5] || '').trim();
+      if (!oldNote.includes(dateTag)) {
+        orderSheet.getRange(i + 1, 6).setValue(`${oldNote} ${dateTag}`.trim());
+      }
+    }
+    updatedCount++;
+  }
+  return { success: true, count: updatedCount };
+}
+
+function handleUpdateCatalogBatch(payload) {
+  const catSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CATALOG);
+  const updates = payload.updates || [];
+  if (!updates.length) return { success: true, count: 0 };
+
+  const data = catSheet.getDataRange().getValues();
+  const rowMap = {};
+  for (let i = 1; i < data.length; i++) {
+    rowMap[String(data[i][0]).trim()] = i + 1;
+  }
+
+  let updatedCount = 0;
+  updates.forEach(u => {
+    const rIdx = rowMap[String(u.sku || '').trim()];
+    if (!rIdx) return;
+    const price = Math.min(9999, Math.max(0, Math.round(Number(u.price) || 0)));
+    const disc = Math.min(100, Math.max(1, Math.round(Number(u.discount) || 100)));
+    const purDisc = Math.min(100, Math.max(1, Math.round(Number(u.purchaseDiscount) || 100)));
+    const purPrice = Math.min(9999, Math.max(0, Math.round(Number(u.purchasePrice) || 0)));
+
+    catSheet.getRange(rIdx, 14).setValue(price);
+    catSheet.getRange(rIdx, 18).setValue(disc);
+    catSheet.getRange(rIdx, 19).setValue(purDisc);
+    catSheet.getRange(rIdx, 20).setValue(purPrice);
+    updatedCount++;
   });
+  return { success: true, count: updatedCount };
+}
 
-  const stockCol = catData.slice(1).map(r => [r[14]]);
-  catSheet.getRange(2, 15, stockCol.length, 1).setValues(stockCol);
-  orderSheet.appendRow([orderId, nowStr, type, targetName, totalQty, note, '正常']);
-  if (detailRows.length > 0) detailSheet.getRange(detailSheet.getLastRow() + 1, 1, detailRows.length, detailRows[0].length).setValues(detailRows);
-  if (logRows.length > 0) logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+function handleAddCatalogItem(payload) {
+  const catSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CATALOG);
+  const it = payload.item || {};
+  const sku = String(it.sku || '').trim();
+  if (!sku) throw new Error('商品編號(SKU)不可為空');
 
-  return { success: true, orderId: orderId, dateTime: nowStr, totalQty: totalQty, updatedStocks: updatedStocks };
+  const existingSkus = catSheet.getRange(2, 1, Math.max(1, catSheet.getLastRow() - 1), 1).getValues().flat();
+  if (existingSkus.includes(sku)) throw new Error('商品編號(SKU)已存在：' + sku);
+
+  const price = Math.min(9999, Math.max(0, Math.round(Number(it.price) || 0)));
+  const discount = Math.min(100, Math.max(1, Math.round(Number(it.discount) || 100)));
+  const purDisc = Math.min(100, Math.max(1, Math.round(Number(it.purchaseDiscount) || 100)));
+  const purPrice = price > 0 ? Math.round(price * purDisc / 100) : 0;
+
+  const newRow = catSheet.getLastRow() + 1;
+  catSheet.appendRow([
+    sku, it.semester || '115(二)', it.publisher || '', it.version || '',
+    it.grade || '', it.subject || '', it.category || '', it.target || '學用',
+    it.name || '', '', String(it.barcode || ''), '', it.taxType || '免稅',
+    price, 0, 5, '', discount, purDisc, purPrice
+  ]);
+  catSheet.getRange(newRow, 10, 1, 3).setNumberFormat('@');
+  return { success: true, sku: sku };
 }
 
 function handleVoidOrder(payload) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const catSheet = ss.getSheetByName(SHEET_CATALOG);
   const orderSheet = ss.getSheetByName(SHEET_ORDERS);
-  const logSheet = ss.getSheetByName(SHEET_LOGS);
+  const detailSheet = ss.getSheetByName(SHEET_DETAILS);
 
-  const orderId = payload.orderId;
-  const reason = payload.reason || '手動作廢';
+  const orderId = String(payload.orderId || '').trim();
+  const reason = String(payload.reason || '手動作廢').trim();
 
   const orderData = orderSheet.getDataRange().getValues();
   let orderRowIdx = -1, orderType = '', orderStatus = '';
   for (let i = 1; i < orderData.length; i++) {
-    if (String(orderData[i][0]) === orderId) {
+    if (String(orderData[i][0]).trim() === orderId) {
       orderRowIdx = i;
-      orderType = String(orderData[i][2]);
-      orderStatus = String(orderData[i][6]);
+      orderType = String(orderData[i][2]).trim();
+      orderStatus = String(orderData[i][6]).trim();
       if (orderStatus === '作廢' || orderStatus === '已取消') throw new Error('此單據已作廢或取消');
       break;
     }
   }
   if (orderRowIdx === -1) throw new Error('找不到單號: ' + orderId);
 
-  const oldNote = orderData[orderRowIdx][5] || '';
+  const oldNote = String(orderData[orderRowIdx][5] || '');
 
-  // 若為尚未扣庫存的「待處理」線上訂單，直接取消不異動庫存
-  if (orderStatus === '待處理') {
+  if (orderType === '線上訂單' && orderStatus === '待處理') {
     orderSheet.getRange(orderRowIdx + 1, 7).setValue('已取消');
     orderSheet.getRange(orderRowIdx + 1, 6).setValue(`${oldNote} [已取消:${reason}]`.trim());
     return { success: true, orderId: orderId };
   }
 
-  let reverseMultiplier = 0;
-  if (orderType === '進貨' || orderType === '客退') reverseMultiplier = -1;
-  else if (orderType === '銷貨' || orderType === '廠退' || (orderType === '線上訂單' && orderStatus === '已出貨')) reverseMultiplier = 1;
+  const reverseTypeMap = { '進貨': '廠退', '銷貨': '客退', '客退': '銷貨', '廠退': '進貨' };
+  if (reverseTypeMap[orderType] && detailSheet && detailSheet.getLastRow() > 1) {
+    const detVals = detailSheet.getDataRange().getValues();
+    const revItems = [];
+    for (let i = 1; i < detVals.length; i++) {
+      if (String(detVals[i][0]).trim() === orderId) {
+        revItems.push({ sku: detVals[i][1], qty: Number(detVals[i][6]) || 0 });
+      }
+    }
+    if (revItems.length > 0) {
+      applyStockMovement(ss, orderId, reverseTypeMap[orderType], revItems, `[作廢沖銷] ${reason}`);
+    }
+  }
 
-  const items = getOrderDetailData(orderId);
-  const catData = catSheet.getDataRange().getValues();
-  const skuMap = {};
-  for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
-
-  const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
-  const logRows = [];
-
-  items.forEach(item => {
-    const rowIdx = skuMap[item.sku];
-    if (rowIdx === undefined) return;
-    const beforeStock = Number(catData[rowIdx][14]) || 0;
-    const delta = item.qty * reverseMultiplier;
-    const afterStock = beforeStock + delta;
-    catData[rowIdx][14] = afterStock;
-    logRows.push([nowStr, orderId, '單據作廢', item.sku, item.name, beforeStock, delta, afterStock, `作廢原${orderType}單：${reason}`]);
-  });
-
-  const stockCol = catData.slice(1).map(r => [r[14]]);
-  catSheet.getRange(2, 15, stockCol.length, 1).setValues(stockCol);
   orderSheet.getRange(orderRowIdx + 1, 7).setValue('作廢');
   orderSheet.getRange(orderRowIdx + 1, 6).setValue(`${oldNote} [已作廢:${reason}]`.trim());
-  if (logRows.length > 0) logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+  reconcileOrderStatuses(orderSheet);
 
   return { success: true, orderId: orderId };
 }
 
-function handleStocktake(payload) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const catSheet = ss.getSheetByName(SHEET_CATALOG);
-  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
-  const logSheet = ss.getSheetByName(SHEET_LOGS);
+// ==========================================
+// 線上訂單自動寄送電子收據（HTML 信件 + PDF 附件）
+// ==========================================
 
-  const items = payload.items || [];
-  const note = payload.note || '定期盤點校正';
-  const catData = catSheet.getDataRange().getValues();
-  const skuMap = {};
-  for (let i = 1; i < catData.length; i++) skuMap[String(catData[i][0])] = i;
+function sendOnlineOrderReceiptEmail(orderId, dateTime, payload, preloadedCatData) {
+  const email = String(payload.email || '').trim();
+  if (!email || email.indexOf('@') === -1) return;
 
-  const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
-  const orderId = generateOrderId('盤點');
-  const logRows = [];
-  let diffTotal = 0;
+  const company = String(payload.customerName || payload.targetName || '').trim();
+  const contact = String(payload.contactPerson || '-').trim();
+  const phone   = String(payload.phone || '-').trim();
+  const note    = String(payload.note || '').trim();
+  const reqItems = payload.items || [];
+  if (!reqItems.length) return;
 
-  items.forEach(item => {
-    const rowIdx = skuMap[item.sku];
-    if (rowIdx === undefined) return;
-    const beforeStock = Number(catData[rowIdx][14]) || 0;
-    const afterStock = Number(item.actualQty);
-    const delta = afterStock - beforeStock;
-    if (delta === 0) return;
-    catData[rowIdx][14] = afterStock;
-    diffTotal += delta;
-    logRows.push([nowStr, orderId, '盤點校正', item.sku, catData[rowIdx][8], beforeStock, delta, afterStock, note]);
+  // 若已傳入 catData 直接沿用，否則從「統一商品主檔」讀取
+  let catValues = preloadedCatData;
+  if (!catValues) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    catValues = ss.getSheetByName(SHEET_CATALOG).getDataRange().getValues();
+  }
+
+  const skuInfo = {};
+  for (let i = 1; i < catValues.length; i++) {
+    const r = catValues[i];
+    if (!r[0]) continue;
+    skuInfo[String(r[0])] = {
+      publisher: String(r[2] || ''),
+      version:   String(r[3] || ''),
+      grade:     String(r[4] || ''),
+      subject:   String(r[5] || ''),
+      category:  String(r[6] || ''),
+      target:    String(r[7] || '學用'),
+      name:      String(r[8] || ''),
+      price:     Number(r[13]) || 0,
+      discount:  Number(r[17]) || 100
+    };
+  }
+
+  let totalQty = 0, origTotal = 0, finalTotal = 0;
+  const rowsHtml = [];
+  let rowNo = 0;
+
+  reqItems.forEach(function(it) {
+    const qty = Number(it.qty) || 0;
+    if (qty <= 0) return;
+    rowNo++;
+    const b = skuInfo[String(it.sku)] || {
+      publisher: '', version: '', grade: '', subject: '', target: '學用',
+      name: String(it.sku), price: 0, discount: 100
+    };
+    const disc = (b.discount >= 1 && b.discount <= 100) ? b.discount : 100;
+    const salePrice = Math.round(b.price * disc / 100);
+    const origSub = b.price * qty;
+    const finalSub = salePrice * qty;
+
+    totalQty += qty;
+    origTotal += origSub;
+    finalTotal += finalSub;
+
+    const hasDisc = disc < 100;
+    const discLabel = hasDisc ? (Number((disc / 10).toFixed(2)) + '折') : '-';
+
+    rowsHtml.push(
+      '<tr>' +
+        '<td style="text-align:center;">' + rowNo + '</td>' +
+        '<td style="text-align:center;">' + escHtml_(b.publisher) + '</td>' +
+        '<td style="text-align:center; white-space:nowrap;">' + escHtml_(b.grade + ' ' + b.subject) + '</td>' +
+        '<td><strong>' + escHtml_(b.name) + '</strong> <span style="font-size:11px; color:#475569;">(' + escHtml_(b.version) + ' / ' + escHtml_(b.target) + ')</span></td>' +
+        '<td style="text-align:right;">' + (b.price > 0 && hasDisc ? '$' + b.price : '-') + '</td>' +
+        '<td style="text-align:center;">' + discLabel + '</td>' +
+        '<td style="text-align:right;">' + (b.price > 0 ? '$' + salePrice : '另計') + '</td>' +
+        '<td style="text-align:center; font-weight:bold;">' + qty + '</td>' +
+        '<td style="text-align:right; font-weight:bold;">' + (b.price > 0 ? '$' + finalSub.toLocaleString('zh-TW') : '-') + '</td>' +
+      '</tr>'
+    );
   });
 
-  if (logRows.length === 0) return { success: true, message: '無庫存差異' };
+  if (!rowsHtml.length) return;
+  const savedTotal = origTotal - finalTotal;
 
-  const stockCol = catData.slice(1).map(r => [r[14]]);
-  catSheet.getRange(2, 15, stockCol.length, 1).setValues(stockCol);
-  orderSheet.appendRow([orderId, nowStr, '盤點', '內部盤點', diffTotal, note, '正常']);
-  logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+  // 組合 A4 PDF 留底單 HTML
+  const pdfHtml =
+    '<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><style>' +
+    'body { font-family: "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; color:#111; font-size:12px; margin:16px; }' +
+    '.header { border-bottom:2px solid #1e3a5f; padding-bottom:8px; margin-bottom:12px; }' +
+    '.title { font-size:20px; font-weight:800; color:#1e3a5f; margin:0; }' +
+    '.sub { font-size:12px; color:#475569; margin:3px 0 0 0; }' +
+    '.meta { background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:6px; margin-bottom:12px; line-height:1.7; }' +
+    'table { width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:12px; }' +
+    'th, td { border:1px solid #94a3b8; padding:5px 4px; }' +
+    'th { background:#1e3a5f; color:#fff; text-align:center; }' +
+    '.totals { border:2px solid #1e3a5f; border-radius:6px; padding:8px 12px; width:240px; margin-left:auto; line-height:1.8; }' +
+    '.footer { margin-top:18px; padding-top:8px; border-top:1px dashed #94a3b8; font-size:11px; color:#475569; }' +
+    '</style></head><body>' +
+    '<div class="header">' +
+      '<div class="title">鍠嘉文化教育用品社（有誠意書坊）</div>' +
+      '<div class="sub">國小參考書・評量・測驗卷 線上訂購電子收據（留底聯）</div>' +
+    '</div>' +
+    '<div class="meta">' +
+      '<strong>訂單編號：</strong>' + escHtml_(orderId) + ' &nbsp;｜&nbsp; <strong>訂購時間：</strong>' + escHtml_(dateTime) + '<br>' +
+      '<strong>客戶名稱：</strong>' + escHtml_(company) + ' &nbsp;｜&nbsp; <strong>聯絡人：</strong>' + escHtml_(contact) + '<br>' +
+      '<strong>連絡電話：</strong>' + escHtml_(phone) + ' &nbsp;｜&nbsp; <strong>Email：</strong>' + escHtml_(email) +
+      (note ? '<br><strong>訂單備註：</strong>' + escHtml_(note) : '') +
+    '</div>' +
+    '<table><thead><tr>' +
+      '<th style="width:28px;">項次</th><th style="width:45px;">出版社</th><th style="width:82px;">年級/科目</th>' +
+      '<th>書名與版本</th><th style="width:46px;">定價</th><th style="width:42px;">折數</th>' +
+      '<th style="width:48px;">單價</th><th style="width:36px;">數量</th><th style="width:56px;">小計</th>' +
+    '</tr></thead><tbody>' + rowsHtml.join('') + '</tbody></table>' +
+    '<div class="totals">' +
+      '訂購總本數：<strong>' + totalQty + ' 本</strong><br>' +
+      (savedTotal > 0 ? '原價總計：$' + origTotal.toLocaleString('zh-TW') + '<br><span style="color:#15803d;">專案折扣省下：-$' + savedTotal.toLocaleString('zh-TW') + '</span><br>' : '') +
+      '<div style="border-top:1px solid #cbd5e1; margin-top:4px; padding-top:4px; font-size:15px; color:#dc2626;"><strong>應付總金額：$' + finalTotal.toLocaleString('zh-TW') + '</strong></div>' +
+    '</div>' +
+    '<div class="footer">' +
+      '※ 本單為系統自動寄發之訂購留底收據，實際出貨品項與金額以本公司專人核對確認後為準。<br>' +
+      '鍠嘉文化教育用品社（有誠意書坊）｜彰化縣員林市員大路一段250巷15號｜電話：04-8392577' +
+    '</div></body></html>';
 
-  return { success: true, orderId: orderId, adjustedCount: logRows.length };
+  // 轉換為 PDF 附件
+  const safeCompany = company.replace(/[\\/:*?"<>|]/g, '_');
+  const pdfBlob = Utilities.newBlob(pdfHtml, 'text/html', 'receipt.html')
+    .getAs('application/pdf')
+    .setName('訂購留底單_' + safeCompany + '_' + orderId + '.pdf');
+
+  // 信件本文
+  const emailBodyHtml =
+    '<div style="font-family:Microsoft JhengHei,sans-serif; color:#1f2937; line-height:1.7; max-width:600px;">' +
+      '<h2 style="color:#1e3a5f; margin-bottom:6px;">感謝您的訂購！</h2>' +
+      '<p>您好，我們已收到您的線上參考書訂單，完整訂購明細與留底收據請見<strong>附件 PDF 檔</strong>。</p>' +
+      '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #d97706; padding:10px 14px; border-radius:6px; margin:12px 0;">' +
+        '<strong>訂單編號：</strong>' + escHtml_(orderId) + '<br>' +
+        '<strong>客戶名稱：</strong>' + escHtml_(company) + '（' + escHtml_(contact) + ' / ' + escHtml_(phone) + '）<br>' +
+        '<strong>訂購本數：</strong>' + totalQty + ' 本<br>' +
+        '<strong>應付總金額：</strong><strong style="color:#dc2626; font-size:16px;">$' + finalTotal.toLocaleString('zh-TW') + '</strong>' +
+      '</div>' +
+      '<p style="font-size:13px; color:#475569;">您隨時可回到線上訂購系統，輸入本次 Email 與連絡電話查詢處理進度或補印帳單。<br>' +
+      '如有任何問題，歡迎來電 <strong>04-8392577</strong> 洽詢。</p>' +
+      '<hr style="border:none; border-top:1px dashed #cbd5e1;">' +
+      '<p style="font-size:12px; color:#64748b;">鍠嘉文化教育用品社（有誠意書坊）｜彰化縣員林市員大路一段250巷15號</p>' +
+    '</div>';
+
+  const mailOptions = {
+    to: email,
+    subject: '【鍠嘉文化｜有誠意書坊】線上訂購確認與 PDF 收據（' + orderId + '）',
+    htmlBody: emailBodyHtml,
+    name: '鍠嘉文化教育用品社（有誠意書坊）',
+    attachments: [pdfBlob]
+  };
+  if (STORE_BCC_EMAIL && STORE_BCC_EMAIL.toLowerCase() !== email.toLowerCase()) {
+    mailOptions.bcc = STORE_BCC_EMAIL;
+  }
+
+  MailApp.sendEmail(mailOptions);
+}
+
+function escHtml_(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** 首次設定權限與測試寄信專用（請在 GAS 編輯器手動執行一次） */
+function testSendReceiptEmail() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const firstSku = ss.getSheetByName(SHEET_CATALOG).getRange('A2').getValue();
+  sendOnlineOrderReceiptEmail('WEB-TEST-0001', '2026-12-26 10:00:00', {
+    customerName: '測試學校',
+    contactPerson: '黃老師',
+    phone: '04-8392577',
+    email: STORE_BCC_EMAIL,
+    note: '測試 PDF 收據附件',
+    items: [{ sku: firstSku, qty: 2 }]
+  });
 }
