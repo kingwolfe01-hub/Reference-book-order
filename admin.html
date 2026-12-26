@@ -1128,7 +1128,7 @@
                 <div class="form-group">
                     <label>對帳單範圍</label>
                     <select id="stmt-scope" onchange="renderStatementModalBody()">
-                        <option value="all" selected>全部有效銷貨／線上訂單與客退單（含已收與未收）</option>
+                        <option value="all" selected>全部有效已出貨銷貨單與客退單（含已收與未收）</option>
                         <option value="unpaid">僅未收款單據</option>
                     </select>
                 </div>
@@ -1212,7 +1212,7 @@
             </div>
 
             <div style="font-weight:700; color:var(--navy); margin-bottom:6px;">
-                1. 勾選要匯出的單據（預設列出有效「銷貨」與「線上訂單」）：
+                1. 勾選要匯出的單據（僅列出「已出貨」且尚未開票之銷貨單）：
             </div>
             <div class="table-wrap" style="max-height:220px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px;">
                 <table class="data-table">
@@ -2081,6 +2081,10 @@
         showToast('已恢復所有商品預設折數');
     }
 
+    function isFactoryReturnMode() {
+        return currentView === 'return' && returnType === '廠退';
+    }
+
     function getMaxAllowedQty(sku) {
         const b = skuMap[sku];
         if (!b) return 999;
@@ -2091,6 +2095,8 @@
         if (currentView === 'sale') {
             if ((Number(b.price) || 0) <= 0) return 0;
             maxQ = Math.min(maxQ, Math.max(0, Number(b.currentStock) || 0));
+        } else if (isFactoryReturnMode()) {
+            maxQ = Math.min(maxQ, Math.max(0, Number(b.currentStock) || 0));
         }
         return maxQ;
     }
@@ -2099,14 +2105,15 @@
         const b = skuMap[sku];
         const cur = cart[sku] || 0;
         let next = cur + delta;
-        if (delta > 0 && currentView === 'sale' && b) {
-            if ((Number(b.price) || 0) <= 0) {
+        if (delta > 0 && (currentView === 'sale' || isFactoryReturnMode()) && b) {
+            if (currentView === 'sale' && (Number(b.price) || 0) <= 0) {
                 showToast(`❌「${b.name}」尚未定價，禁止轉銷貨`, true);
                 return;
             }
             const maxQ = getMaxAllowedQty(sku);
             if (next > maxQ) {
-                showToast(`⚠️ 銷貨數量不可超過庫存或原訂單上限（上限 ${maxQ} 本）`, true);
+                const modeLabel = currentView === 'sale' ? '銷貨' : '廠退';
+                showToast(`⚠️ ${modeLabel}數量不可超過庫存或原訂單上限（上限 ${maxQ} 本）`, true);
                 next = maxQ;
             }
         } else if (delta > 0 && sourceOrder && sourceRemainingMap[sku]) {
@@ -2135,14 +2142,15 @@
             showToast('⚠️ 數量不可為負數，已自動歸零', true);
             num = 0;
         }
-        if (num > 0 && currentView === 'sale' && b) {
-            if ((Number(b.price) || 0) <= 0) {
+        if (num > 0 && (currentView === 'sale' || isFactoryReturnMode()) && b) {
+            if (currentView === 'sale' && (Number(b.price) || 0) <= 0) {
                 showToast(`❌「${b.name}」尚未定價，禁止轉銷貨`, true);
                 num = 0;
             } else {
                 const maxQ = getMaxAllowedQty(sku);
                 if (num > maxQ) {
-                    showToast(`⚠️ 銷貨數量不可超過庫存或原訂單上限（已調整為 ${maxQ} 本）`, true);
+                    const modeLabel = currentView === 'sale' ? '銷貨' : '廠退';
+                    showToast(`⚠️ ${modeLabel}數量不可超過庫存或原訂單上限（已調整為 ${maxQ} 本）`, true);
                     num = maxQ;
                 }
             }
@@ -2403,10 +2411,23 @@
         }
 
         if (unknownBar) unknownBar.classList.add('hidden');
+        if (currentView === 'sale' && (Number(book.price) || 0) <= 0) {
+            playBeep(false);
+            showToast(`❌「${book.name}」尚未定價，禁止刷入銷貨`, true);
+            if (!scannedCode) { input.value = ''; if (document.getElementById('scan-focus-lock')?.checked) input.focus(); }
+            return { found: false, code };
+        }
         const mult = Math.min(999, Math.max(1, parseInt(document.getElementById('scan-qty-mult')?.value, 10) || 1));
         const prevQty = cart[book.sku] || 0;
-        const nextQty = Math.min(999, prevQty + mult);
+        const maxAllowed = getMaxAllowedQty(book.sku);
+        const nextQty = Math.min(maxAllowed, 999, prevQty + mult);
         const actualDelta = nextQty - prevQty;
+        if (actualDelta <= 0) {
+            playBeep(false);
+            showToast(`⚠️「${book.name}」已達庫存或原訂單上限（上限 ${maxAllowed} 本）`, true);
+            if (!scannedCode) { input.value = ''; if (document.getElementById('scan-focus-lock')?.checked) input.focus(); }
+            return { found: true, code, book, qty: prevQty };
+        }
         cart[book.sku] = nextQty;
         if (actualDelta > 0) {
             scanHistory.push({ sku: book.sku, delta: actualDelta });
@@ -3113,11 +3134,16 @@
     }
 
     async function voidInvoiceOrder(orderId) {
-        const reason = prompt(`確定要作廢單據【${orderId}】的發票嗎？
+        const rawReason = prompt(`確定要作廢單據【${orderId}】的發票嗎？
 （作廢後將保留紀錄並退回「已出貨」狀態以便重開）
 
-請輸入作廢原因：`, '統編或金額異動重開');
-        if (reason === null) return;
+請輸入作廢原因（必填）：`, '');
+        if (rawReason === null) return;
+        const reason = rawReason.trim();
+        if (!reason) {
+            alert('⚠️ 作廢發票原因為必填欄位，不可空白！');
+            return;
+        }
         showLoading('正在作廢發票並保留紀錄...');
         try {
             await apiPost({ action: 'voidInvoice', orderId, reason });
@@ -3262,8 +3288,13 @@
     }
 
     async function voidOrder(orderId) {
-        const reason = prompt(`確定要取消 / 作廢單據【${orderId}】嗎？\n\n請輸入原因：`, '開錯單作廢');
-        if (reason === null) return;
+        const rawReason = prompt(`確定要取消 / 作廢單據【${orderId}】嗎？\n\n請輸入原因（必填）：`, '');
+        if (rawReason === null) return;
+        const reason = rawReason.trim();
+        if (!reason) {
+            alert('⚠️ 取消／作廢原因為必填欄位，不可空白！');
+            return;
+        }
 
         showLoading('正在更新單據狀態...');
         try {
@@ -4132,12 +4163,48 @@
             .replace(/"/g, '&quot;');
     }
 
-    function exportInvoiceBatchExcel() {
+    let isExportingInvoice = false;
+
+    function isValidInvDate(str) {
+        const m = String(str || '').trim().match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+        if (!m) return false;
+        const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+        const dt = new Date(y, mo - 1, d);
+        return dt.getFullYear() === y && (dt.getMonth() + 1) === mo && dt.getDate() === d;
+    }
+
+    async function exportInvoiceBatchExcel() {
+        if (isExportingInvoice) return;
+        const invDate = (document.getElementById('inv-date').value || '').trim();
+        if (!isValidInvDate(invDate)) {
+            alert('⚠️ 發票日期格式不正確，請輸入有效的 YYYY/MM/DD（例如 2026/12/26）！');
+            document.getElementById('inv-date').focus();
+            return;
+        }
         const built = buildInvoiceExportRows();
         if (!built.exportRows.length) {
             alert('請先勾選至少一筆有明細的單據再匯出！');
             return;
         }
+        const invoicedIds = invoiceCandidateRows.filter(c => c.checked && c.items.length > 0).map(c => c.order.orderId);
+        if (!confirm(`確認開立發票並匯出這 ${invoicedIds.length} 筆銷貨單嗎？\n發票日期：${invDate}\n（系統將先驗證並標記為「已開票」，再下載發票 Excel，避免重複開票）`)) {
+            return;
+        }
+
+        isExportingInvoice = true;
+        const btn = document.getElementById('btn-inv-export');
+        if (btn) btn.disabled = true;
+        showLoading('正在驗證並標記已開票...');
+        try {
+            await apiPost({ action: 'markInvoiced', orderIds: invoicedIds, invoiceDate: invDate });
+        } catch (err) {
+            hideLoading();
+            isExportingInvoice = false;
+            if (btn) btn.disabled = false;
+            alert('❌ 批次開票驗證失敗（已中止，未下載 Excel）：' + err.message);
+            return;
+        }
+        hideLoading();
 
         const headerXml = '<Row>' + INVOICE_HEADERS_26.map(h =>
             `<Cell><Data ss:Type="String">${xmlEscape(h)}</Data></Cell>`
@@ -4179,14 +4246,10 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        showToast(`✅ 已匯出「要匯入的發票資訊」（共 ${built.exportRows.length} 筆明細列）`);
-        const invoicedIds = invoiceCandidateRows.filter(c => c.checked && c.items.length > 0).map(c => c.order.orderId);
-        if (invoicedIds.length && confirm(`發票 Excel 已下載完成！\n是否立即將這 ${invoicedIds.length} 筆銷貨單標記為「已開票」？`)) {
-            apiPost({ action: 'markInvoiced', orderIds: invoicedIds, invoiceDate: (document.getElementById('inv-date').value || '').trim() })
-                .then(() => { closeModal('invoice-modal'); return refreshAll(false); })
-                .then(() => showToast(`🧾 已將 ${invoicedIds.length} 筆銷貨單推進為「已開票」`))
-                .catch(err => alert('回寫已開票狀態失敗：' + err.message));
-        }
+        closeModal('invoice-modal');
+        isExportingInvoice = false;
+        await refreshAll(false);
+        showToast(`🧾 已標記 ${invoicedIds.length} 筆已開票並下載發票 Excel（共 ${built.exportRows.length} 筆明細列）`);
     }
 
 
@@ -4255,8 +4318,13 @@
             const dateStr = String(o.dateTime || '').split(' ')[0];
 
             totalAmt += amt;
-            if (isPaid) { totalPaid += amt; paidCnt++; }
-            else { totalUnpaid += amt; unpaidCnt++; }
+            if (isPaid) {
+                totalPaid += amt;
+                if (o.type !== '客退') paidCnt++;
+            } else {
+                totalUnpaid += amt;
+                if (o.type !== '客退') unpaidCnt++;
+            }
 
             if (!custMap[cKey]) {
                 custMap[cKey] = {
