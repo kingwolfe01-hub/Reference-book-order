@@ -2024,7 +2024,7 @@
                     <div class="book-info">
                         <div class="book-name">
                             <span>${escapeHtml(b.name)}</span>
-                            ${catBadge} ${targetBadge} ${stockHtml} ${remHtml}
+                            ${catBadge} ${targetBadge} ${isNonReturnableBook(b) ? '<span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;">不可退貨</span>' : ''} ${stockHtml} ${remHtml}
                         </div>
                         <div class="book-meta">
                             ${b.version ? `<span>版本: ${escapeHtml(b.version)}</span>` : ''}
@@ -2040,8 +2040,8 @@
                         </div>
                         <div class="qty-controls">
                             <button type="button" class="qty-btn" onclick="changeQty('${safeSku}', -1)" ${qty <= 0 ? 'disabled' : ''}>-</button>
-                            <input type="number" min="0" max="999" class="qty-input" value="${qty}" onchange="setQty('${safeSku}', this.value)">
-                            <button class="qty-btn" onclick="changeQty('${safeSku}', 1)">+</button>
+                            <input type="number" min="0" max="999" class="qty-input" value="${qty}" ${currentView === 'return' && isNonReturnableBook(b) ? 'disabled' : ''} onchange="setQty('${safeSku}', this.value)">
+                            <button type="button" class="qty-btn" onclick="changeQty('${safeSku}', 1)" ${currentView === 'return' && isNonReturnableBook(b) ? 'disabled' : ''}>+</button>
                         </div>
                     </div>
                 </div>`;
@@ -2086,6 +2086,9 @@
     function isFactoryReturnMode() {
         return currentView === 'return' && returnType === '廠退';
     }
+    function isNonReturnableBook(book) {
+        return !!(book && String(book.note || '').includes('不可退貨'));
+    }
 
     function getMaxAllowedQty(sku) {
         const b = skuMap[sku];
@@ -2094,6 +2097,7 @@
         if (sourceOrder && sourceRemainingMap[sku]) {
             maxQ = Math.min(maxQ, sourceRemainingMap[sku].orderedQty);
         }
+        if (currentView === 'return' && isNonReturnableBook(b)) return 0;
         if (currentView === 'sale') {
             if ((Number(b.price) || 0) <= 0) return 0;
             maxQ = Math.min(maxQ, Math.max(0, Number(b.currentStock) || 0));
@@ -2105,6 +2109,10 @@
 
     function changeQty(sku, delta) {
         const b = skuMap[sku];
+        if (delta > 0 && currentView === 'return' && isNonReturnableBook(b)) {
+            showToast(`❌「${b.name}」為不可退貨商品，禁止加入退貨單`, true);
+            return;
+        }
         const cur = cart[sku] || 0;
         let next = cur + delta;
         if (delta > 0 && (currentView === 'sale' || isFactoryReturnMode()) && b) {
@@ -2142,6 +2150,10 @@
         if (isNaN(num)) num = 0;
         if (num < 0) {
             showToast('⚠️ 數量不可為負數，已自動歸零', true);
+            num = 0;
+        }
+        if (num > 0 && currentView === 'return' && isNonReturnableBook(b)) {
+            showToast(`❌「${b.name}」為不可退貨商品，禁止加入退貨單`, true);
             num = 0;
         }
         if (num > 0 && (currentView === 'sale' || isFactoryReturnMode()) && b) {
@@ -2353,7 +2365,7 @@
                 </td>
                 <td>
                     <strong>${escapeHtml(b.name)}</strong><br>
-                    <span class="badge badge-cat">${escapeHtml(b.category)}</span> ${targetBadge}
+                    <span class="badge badge-cat">${escapeHtml(b.category)}</span> ${targetBadge} ${isNonReturnableBook(b) ? '<span class="badge" style="background:#fee2e2; color:#991b1b;">不可退貨</span>' : ''}
                     ${b.version ? `<small style="color:#64748b;">${escapeHtml(b.version)}</small>` : ''}
                 </td>
                 <td class="center" style="font-weight:700; color:${stockColor};">${stockVal}</td>
@@ -2413,6 +2425,12 @@
         }
 
         if (unknownBar) unknownBar.classList.add('hidden');
+        if (currentView === 'return' && isNonReturnableBook(book)) {
+            playBeep(false);
+            showToast(`❌「${book.name}」為不可退貨商品，禁止刷入退貨單`, true);
+            if (!scannedCode) { input.value = ''; if (document.getElementById('scan-focus-lock')?.checked) input.focus(); }
+            return { found: false, code };
+        }
         if (currentView === 'sale' && (Number(book.price) || 0) <= 0) {
             playBeep(false);
             showToast(`❌「${book.name}」尚未定價，禁止刷入銷貨`, true);

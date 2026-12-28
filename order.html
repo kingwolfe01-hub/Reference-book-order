@@ -1527,6 +1527,7 @@
                             <span>${escapeHtml(b.name)}</span>
                             <span class="badge badge-cat">${escapeHtml(b.category)}</span>
                             ${targetBadge}
+                            ${b.nonReturnable ? '<span class="badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">不可退貨</span>' : ''}
                         </div>
                         <div class="book-meta">
                             ${b.version ? `<span>${escapeHtml(b.version)}</span>` : ''}

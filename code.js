@@ -249,7 +249,8 @@ function getPublicCatalogData() {
       grade: r[4], subject: r[5], category: r[6], target: r[7],
       name: r[8],
       price: Number(String(r[13] || '0').replace(/,/g, '')) || 0,
-      discount: Number(r[17]) || 100
+      discount: Number(r[17]) || 100,
+      nonReturnable: String(r[16] || '').includes('不可退貨')
     });
   }
   return list;
@@ -731,6 +732,21 @@ function handleSubmitOrder(payload) {
     if (type === '進貨' && reqTotalQty < srcTotalQty) {
       sourceShortageNote = `[進貨差額：缺 ${srcTotalQty - reqTotalQty} 本]`;
     }
+  }
+
+  // 退貨單（客退 / 廠退）強制攔截「不可退貨」商品
+  if (type === '客退' || type === '廠退') {
+    items.forEach(it => {
+      const q = parseInt(it.qty, 10) || 0;
+      if (q <= 0) return;
+      const s = String(it.sku || '').trim();
+      const rIdx = skuMap[s];
+      if (rIdx === undefined) throw new Error('找不到商品：' + s);
+      const row = catData[rIdx];
+      if (String(row[16] || '').includes('不可退貨')) {
+        throw new Error(`商品「${row[8]}」為不可退貨商品，禁止建立${type}單`);
+      }
+    });
   }
 
   // 銷貨單與廠退單嚴格驗證：先依 SKU 加總數量，再驗定價與庫存上限
@@ -1665,4 +1681,61 @@ function testSendReceiptEmail() {
     note: '測試 PDF 收據附件',
     items: [{ sku: firstSku, qty: 2 }]
   });
+}
+
+/**
+ * 批次新增翰林版「國小作業簿（教用）」與「國小課堂練習（教用）」
+ * 規則：完全保留現有學用資料；新增教用 SKU 結尾加「-教用」、書名加「(教用)」、
+ * 料號與條碼留空、價格/折數沿用學用、庫存為 0、備註寫入「不可退貨」（含防重複檢查）
+ */
+function batchAddHanlinTeacherBooks() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const catSheet = ss.getSheetByName(SHEET_CATALOG);
+  if (!catSheet) throw new Error('找不到工作表：' + SHEET_CATALOG);
+
+  const vals = catSheet.getDataRange().getValues();
+  if (vals.length <= 1) return { success: true, added: 0 };
+
+  const existingSkus = {};
+  for (let i = 1; i < vals.length; i++) {
+    const s = String(vals[i][0] || '').trim();
+    if (s) existingSkus[s] = true;
+  }
+
+  const rowsToAdd = [];
+  for (let i = 1; i < vals.length; i++) {
+    const r = vals[i];
+    const sku = String(r[0] || '').trim();
+    const pub = String(r[2] || '').trim();
+    const target = String(r[7] || '').trim();
+    const name = String(r[8] || '').trim();
+    if (!sku || pub !== '翰林' || target !== '學用') continue;
+    if (!name.includes('國小作業簿') && !name.includes('國小課堂練習')) continue;
+
+    const newSku = sku + '-教用';
+    if (existingSkus[newSku]) continue;
+
+    const newName = name.includes('(教用)') ? name : (name + '(教用)');
+    const newRow = r.slice(0, 20);
+    while (newRow.length < 20) newRow.push('');
+    newRow[0] = newSku;       // A: 商品編號(SKU)
+    newRow[7] = '教用';        // H: 版本對象
+    newRow[8] = newName;      // I: 完整書名
+    newRow[9] = '';           // J: 出版社料號留空
+    newRow[10] = '';          // K: 主條碼留空
+    newRow[11] = '';          // L: 副條碼留空
+    newRow[14] = 0;           // O: 目前庫存 = 0
+    newRow[16] = '不可退貨';   // Q: 備註
+
+    rowsToAdd.push(newRow);
+    existingSkus[newSku] = true;
+  }
+
+  if (rowsToAdd.length > 0) {
+    const startRow = catSheet.getLastRow() + 1;
+    catSheet.getRange(startRow, 1, rowsToAdd.length, 20).setValues(rowsToAdd);
+    catSheet.getRange(startRow, 10, rowsToAdd.length, 3).setNumberFormat('@');
+  }
+  Logger.log('已新增翰林教用書目筆數：' + rowsToAdd.length);
+  return { success: true, added: rowsToAdd.length };
 }
