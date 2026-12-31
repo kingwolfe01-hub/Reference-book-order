@@ -120,6 +120,7 @@ function doPost(e) {
       else if (action === 'batchUpdatePaymentStatus') result = handleBatchUpdatePaymentStatus(payload);
       else if (action === 'updateCatalogBatch') result = handleUpdateCatalogBatch(payload);
       else if (action === 'addCatalogItem') result = handleAddCatalogItem(payload);
+      else if (action === 'sendOrderNotification') result = handleSendOrderNotification(payload);
       else result = { success: false, error: '未知的 POST action: ' + action };
     }
 
@@ -134,6 +135,68 @@ function doPost(e) {
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ================= 公開書單分段快取（支援超過 100KB 的書目） =================
+
+const PUBLIC_CATALOG_CACHE_KEY = 'PUBLIC_CATALOG_V1';
+const PUBLIC_CATALOG_CACHE_TTL = 600; // 10 分鐘
+
+function putJsonCache_(baseKey, data, ttlSec) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const raw = JSON.stringify(data);
+    const chunkSize = 90000;
+    const chunks = [];
+    for (let i = 0; i < raw.length; i += chunkSize) {
+      chunks.push(raw.slice(i, i + chunkSize));
+    }
+    const entries = {};
+    entries[baseKey + '_META'] = String(chunks.length);
+    for (let i = 0; i < chunks.length; i++) {
+      entries[baseKey + '_' + i] = chunks[i];
+    }
+    cache.putAll(entries, ttlSec);
+  } catch (err) {
+    Logger.log('寫入書單快取失敗（不影響正常回傳）：' + err.message);
+  }
+}
+
+function getJsonCache_(baseKey) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const countStr = cache.get(baseKey + '_META');
+    if (!countStr) return null;
+    const count = parseInt(countStr, 10) || 0;
+    if (count <= 0) return null;
+    const keys = [];
+    for (let i = 0; i < count; i++) keys.push(baseKey + '_' + i);
+    const map = cache.getAll(keys);
+    let raw = '';
+    for (let i = 0; i < count; i++) {
+      const part = map[baseKey + '_' + i];
+      if (part === undefined || part === null) return null;
+      raw += part;
+    }
+    return JSON.parse(raw);
+  } catch (err) {
+    return null;
+  }
+}
+
+function clearPublicCatalogCache_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const countStr = cache.get(PUBLIC_CATALOG_CACHE_KEY + '_META');
+    const keys = [PUBLIC_CATALOG_CACHE_KEY + '_META'];
+    const count = parseInt(countStr, 10) || 0;
+    for (let i = 0; i < Math.max(count, 5); i++) {
+      keys.push(PUBLIC_CATALOG_CACHE_KEY + '_' + i);
+    }
+    cache.removeAll(keys);
+  } catch (err) {
+    Logger.log('清除書單快取失敗：' + err.message);
+  }
 }
 
 // ================= 電話驗證輔助函式（防吃零寬容比對） =================
@@ -199,6 +262,11 @@ function reconcileOrderStatuses(orderSheet) {
     }
   }
 
+  let anyNoteChanged = false;
+  let anyStatusChanged = false;
+  const noteCol = [];
+  const statusCol = [];
+
   for (let i = 1; i < values.length; i++) {
     const id = String(values[i][0] || '').trim();
     const type = String(values[i][2] || '').trim();
@@ -206,7 +274,11 @@ function reconcileOrderStatuses(orderSheet) {
     const curStatus = String(values[i][6] || '').trim();
     const curPay = String(values[i][12] || '').trim();
 
-    if (type !== '線上訂單' || curStatus === '作廢' || curStatus === '已取消') continue;
+    if (type !== '線上訂單' || curStatus === '作廢' || curStatus === '已取消') {
+      noteCol.push([values[i][5]]);
+      statusCol.push([values[i][6]]);
+      continue;
+    }
 
     let targetStatus = '待處理';
     const so = soMap[id];
@@ -239,17 +311,33 @@ function reconcileOrderStatuses(orderSheet) {
     }
 
     if (curStatus !== targetStatus) {
-      orderSheet.getRange(i + 1, 7).setValue(targetStatus);
+      anyStatusChanged = true;
+      statusCol.push([targetStatus]);
+    } else {
+      statusCol.push([values[i][6]]);
     }
     if (newNote !== oldNote) {
-      orderSheet.getRange(i + 1, 6).setValue(newNote);
+      anyNoteChanged = true;
+      noteCol.push([newNote]);
+    } else {
+      noteCol.push([values[i][5]]);
     }
+  }
+
+  if (anyNoteChanged && noteCol.length > 0) {
+    orderSheet.getRange(2, 6, noteCol.length, 1).setValues(noteCol);
+  }
+  if (anyStatusChanged && statusCol.length > 0) {
+    orderSheet.getRange(2, 7, statusCol.length, 1).setValues(statusCol);
   }
 }
 
 // ================= 讀取函式（公開與管理權限分離） =================
 
 function getPublicCatalogData() {
+  const cached = getJsonCache_(PUBLIC_CATALOG_CACHE_KEY);
+  if (cached) return cached;
+
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CATALOG);
   const values = sheet.getDataRange().getDisplayValues();
   if (values.length <= 1) return [];
@@ -266,6 +354,7 @@ function getPublicCatalogData() {
       nonReturnable: String(r[16] || '').includes('不可退貨')
     });
   }
+  putJsonCache_(PUBLIC_CATALOG_CACHE_KEY, list, PUBLIC_CATALOG_CACHE_TTL);
   return list;
 }
 
@@ -312,7 +401,10 @@ function buildProfitByOrderMap(ss) {
       const sku = String(detVals[i][1] || '').trim();
       const qty = Number(detVals[i][6]) || 0;
       if (!oid) continue;
-      orderCostMap[oid] = (orderCostMap[oid] || 0) + ((costMap[sku] || 0) * qty);
+      // 優先讀取明細第 13 欄鎖定的當下進貨成本，舊資料則回退使用商品主檔現行成本
+      const lockedCost = Number(String(detVals[i][12] || '0').replace(/,/g, '')) || 0;
+      const unitCost = lockedCost > 0 ? lockedCost : (costMap[sku] || 0);
+      orderCostMap[oid] = (orderCostMap[oid] || 0) + (unitCost * qty);
     }
   }
   return orderCostMap;
@@ -474,11 +566,13 @@ function getOrderDetailAuthorized(orderId, adminToken, email, phone) {
       const unitPrice = r[9] !== '' ? (Number(String(r[9]).replace(/,/g, '')) || 0) : Math.round(price * discount / 100);
       const subTotal = r[10] !== '' ? (Number(String(r[10]).replace(/,/g, '')) || 0) : (unitPrice * qty);
       const receivedQty = Number(r[11]) || 0;
+      const unitCost = Number(String(r[12] || '0').replace(/,/g, '')) || 0;
       items.push({
         orderId: r[0], sku: sku, publisher: r[2], grade: r[3],
         subject: r[4], name: r[5], qty: qty, price: price,
         discount: discount, unitPrice: unitPrice, subTotal: subTotal,
         receivedQty: receivedQty,
+        unitCost: unitCost,
         convertedPoQty: poQtyBySku[sku] || 0,
         convertedSoQty: soQtyBySku[sku] || 0
       });
@@ -506,6 +600,7 @@ function applyStockMovement(ss, orderId, moveType, itemsWithQty, memo) {
 
   const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
   const logRows = [];
+  let stockChanged = false;
 
   itemsWithQty.forEach(it => {
     const idx = rowMap[String(it.sku || '').trim()];
@@ -514,14 +609,22 @@ function applyStockMovement(ss, orderId, moveType, itemsWithQty, memo) {
     const delta = sign * (Number(it.qty) || 0);
     const afterQty = beforeQty + delta;
 
-    catSheet.getRange(idx + 1, 15).setValue(afterQty);
     catVals[idx][14] = afterQty;
+    stockChanged = true;
 
     logRows.push([
       nowStr, orderId, moveType, it.sku, catVals[idx][8],
       beforeQty, delta, afterQty, memo || ''
     ]);
   });
+
+  if (stockChanged && catVals.length > 1) {
+    const stockCol = [];
+    for (let i = 1; i < catVals.length; i++) {
+      stockCol.push([catVals[i][14]]);
+    }
+    catSheet.getRange(2, 15, stockCol.length, 1).setValues(stockCol);
+  }
 
   if (logSheet && logRows.length > 0) {
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, logRows[0].length)
@@ -580,15 +683,22 @@ function buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, al
       unitPrice = Math.round(price * disc / 100);
     }
 
+    // 鎖定建立單據當下的進貨單位成本（供未來歷史毛利精準計算，不受日後調價影響）
+    let lockedUnitCost = Number(row[19]) || 0;
+    if (lockedUnitCost <= 0 && price > 0 && row[18] !== '') {
+      lockedUnitCost = Math.round(price * (Number(row[18]) || 100) / 100);
+    }
+
     const subTotal = unitPrice * qty;
 
     totalQty += qty;
     origTotal += price * qty;
     finalTotal += subTotal;
 
+    // 13 欄：1..11 基本明細 + 第 12 欄已到貨數(預設 0) + 第 13 欄當下鎖定進貨單位成本
     detailRows.push([
       orderId, item.sku, row[2], row[4], row[5], row[8],
-      qty, price, disc, unitPrice, subTotal
+      qty, price, disc, unitPrice, subTotal, 0, lockedUnitCost
     ]);
     stockItems.push({ sku: item.sku, qty: qty });
   });
@@ -826,10 +936,8 @@ function handleSubmitOrder(payload) {
     '', '', '', defaultPay, effectiveSourceId || ''
   ]);
   if (built.detailRows.length > 0) {
-    // 補第 12 欄（已到貨數，預設 0）
-    const rowsWithRecv = built.detailRows.map(r => [...r, 0]);
-    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, rowsWithRecv.length, rowsWithRecv[0].length)
-      .setValues(rowsWithRecv);
+    detailSheet.getRange(detailSheet.getLastRow() + 1, 1, built.detailRows.length, built.detailRows[0].length)
+      .setValues(built.detailRows);
   }
 
   // 若進貨有差額，同步寫入來源 WEB 訂單備註
@@ -1287,24 +1395,36 @@ function handleUpdateCatalogBatch(payload) {
   const data = catSheet.getDataRange().getValues();
   const rowMap = {};
   for (let i = 1; i < data.length; i++) {
-    rowMap[String(data[i][0]).trim()] = i + 1;
+    rowMap[String(data[i][0]).trim()] = i;
   }
 
   let updatedCount = 0;
   updates.forEach(u => {
-    const rIdx = rowMap[String(u.sku || '').trim()];
-    if (!rIdx) return;
+    const idx = rowMap[String(u.sku || '').trim()];
+    if (idx === undefined) return;
     const price = Math.min(9999, Math.max(0, Math.round(Number(u.price) || 0)));
     const disc = Math.min(100, Math.max(1, Math.round(Number(u.discount) || 100)));
     const purDisc = Math.min(100, Math.max(1, Math.round(Number(u.purchaseDiscount) || 100)));
     const purPrice = Math.min(9999, Math.max(0, Math.round(Number(u.purchasePrice) || 0)));
 
-    catSheet.getRange(rIdx, 14).setValue(price);
-    catSheet.getRange(rIdx, 18).setValue(disc);
-    catSheet.getRange(rIdx, 19).setValue(purDisc);
-    catSheet.getRange(rIdx, 20).setValue(purPrice);
+    data[idx][13] = price;
+    data[idx][17] = disc;
+    data[idx][18] = purDisc;
+    data[idx][19] = purPrice;
     updatedCount++;
   });
+
+  if (updatedCount > 0 && data.length > 1) {
+    const priceCol = [];
+    const discCols = [];
+    for (let i = 1; i < data.length; i++) {
+      priceCol.push([data[i][13]]);
+      discCols.push([data[i][17], data[i][18], data[i][19]]);
+    }
+    catSheet.getRange(2, 14, priceCol.length, 1).setValues(priceCol);
+    catSheet.getRange(2, 18, discCols.length, 3).setValues(discCols);
+    clearPublicCatalogCache_();
+  }
   return { success: true, count: updatedCount };
 }
 
@@ -1335,6 +1455,7 @@ function handleAddCatalogItem(payload) {
     price, 0, 5, '', discount, purDisc, purPrice
   ]);
   catSheet.getRange(newRow, 10, 1, 3).setNumberFormat('@');
+  clearPublicCatalogCache_();
   return { success: true, sku: sku };
 }
 
@@ -1689,6 +1810,91 @@ function sendOnlineOrderReceiptEmail(orderId, dateTime, payload, preloadedCatDat
   MailApp.sendEmail(mailOptions);
 }
 
+/**
+ * 寄送「已到貨（可取書）」或「已出貨」狀態通知信給買家（自動從關聯 WEB 訂單取得買家 Email）
+ */
+function handleSendOrderNotification(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orderSheet = ss.getSheetByName(SHEET_ORDERS);
+  const orderId = String(payload.orderId || '').trim();
+  const notifyType = String(payload.notifyType || 'arrived').trim(); // 'arrived' | 'shipped'
+  const customNote = String(payload.customNote || '').trim();
+  if (!orderId) throw new Error('缺少單據編號');
+
+  const vals = orderSheet.getDataRange().getDisplayValues();
+  let targetRow = null;
+  let webRow = null;
+
+  for (let i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '').trim() === orderId) {
+      targetRow = vals[i];
+      break;
+    }
+  }
+  if (!targetRow) throw new Error('找不到單據：' + orderId);
+
+  const srcWebId = String(targetRow[2] || '').trim() === '線上訂單'
+    ? orderId
+    : getSourceOrderId_(targetRow);
+
+  if (srcWebId) {
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][0] || '').trim() === srcWebId) {
+        webRow = vals[i];
+        break;
+      }
+    }
+  }
+
+  const infoRow = webRow || targetRow;
+  const email = String(infoRow[11] || '').trim();
+  if (!email || !email.includes('@')) {
+    throw new Error('此單據（及關聯線上訂單）未填寫客戶 Email，無法寄送通知信，請改用「複製 LINE 通知」');
+  }
+
+  const targetName = String(infoRow[3] || '');
+  const customerName = targetName.includes(' (') ? targetName.split(' (')[0] : targetName;
+  const contact = String(infoRow[9] || '').trim();
+  const totalQty = Number(targetRow[4]) || Number(infoRow[4]) || 0;
+  const finalTotal = Number(String(targetRow[8] || infoRow[8] || '0').replace(/,/g, '')) || 0;
+
+  const isShipped = (notifyType === 'shipped');
+  const titleText = isShipped ? '🚚 您的參考書訂單已出貨通知' : '📦 您的參考書已到店，歡迎聯繫取書';
+  const leadText = isShipped
+    ? '您好，您訂購的參考書已安排出貨／交付，請留意收件或取書。'
+    : '您好，您訂購的參考書已全數到店並清點完成，歡迎於營業時間前來取書或聯繫配送！';
+  const subjectPrefix = isShipped ? '出貨通知' : '到貨取書通知';
+
+  const htmlBody =
+    '<div style="font-family:Microsoft JhengHei,sans-serif; color:#1f2937; line-height:1.75; max-width:600px;">' +
+      '<h2 style="color:#1e3a5f; margin-bottom:6px;">' + escHtml_(titleText) + '</h2>' +
+      '<p>' + escHtml_(customerName) + (contact ? '（' + escHtml_(contact) + '）' : '') + ' ' + escHtml_(leadText) + '</p>' +
+      '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #0d9488; padding:12px 14px; border-radius:6px; margin:12px 0;">' +
+        '<strong>單據編號：</strong>' + escHtml_(srcWebId || orderId) + '<br>' +
+        '<strong>總本數：</strong>' + totalQty + ' 本<br>' +
+        '<strong>應付金額：</strong><strong style="color:#dc2626;">$' + finalTotal.toLocaleString('zh-TW') + '</strong>' +
+        (customNote ? '<br><strong>書坊備註：</strong>' + escHtml_(customNote) : '') +
+      '</div>' +
+      '<p style="font-size:13px; color:#475569;">如有任何問題，歡迎來電 <strong>04-8392577</strong> 洽詢。<br>' +
+      '取書地點：彰化縣員林市員大路一段250巷15號</p>' +
+      '<hr style="border:none; border-top:1px dashed #cbd5e1;">' +
+      '<p style="font-size:12px; color:#64748b;">鍠嘉文化教育用品社（有誠意書坊）</p>' +
+    '</div>';
+
+  const mailOptions = {
+    to: email,
+    subject: '【鍠嘉文化｜有誠意書坊】' + subjectPrefix + '（' + (srcWebId || orderId) + '）',
+    htmlBody: htmlBody,
+    name: '鍠嘉文化教育用品社（有誠意書坊）'
+  };
+  if (STORE_BCC_EMAIL && STORE_BCC_EMAIL.toLowerCase() !== email.toLowerCase()) {
+    mailOptions.bcc = STORE_BCC_EMAIL;
+  }
+
+  MailApp.sendEmail(mailOptions);
+  return { success: true, orderId: orderId, email: email, notifyType: notifyType };
+}
+
 function escHtml_(str) {
   return String(str || '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -1761,6 +1967,7 @@ function batchAddHanlinTeacherBooks() {
     const startRow = catSheet.getLastRow() + 1;
     catSheet.getRange(startRow, 1, rowsToAdd.length, 20).setValues(rowsToAdd);
     catSheet.getRange(startRow, 10, rowsToAdd.length, 3).setNumberFormat('@');
+    clearPublicCatalogCache_();
   }
   Logger.log('已新增翰林教用書目筆數：' + rowsToAdd.length);
   return { success: true, added: rowsToAdd.length };

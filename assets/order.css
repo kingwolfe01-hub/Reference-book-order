@@ -1,0 +1,574 @@
+        :root {
+            --navy: #1e3a5f;
+            --navy-deep: #142842;
+            --blue: #2b6cb0;
+            --gold: #d97706;
+            --teal: #0d9488;
+            --secondary: #edf2f7;
+            --text: #1f2937;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --accent: #dc2626;
+            --success: #15803d;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
+            margin: 0; padding: 0; color: var(--text);
+            background-color: #f1f4f8;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%231e3a5f' stroke-opacity='0.045' stroke-width='1'%3E%3Cpath d='M0 60h120M60 0v120'/%3E%3Cpath d='M24 38c6-3 12-3 18 0v22c-6-3-12-3-18 0V38zm18 0c6-3 12-3 18 0v22c-6-3-12-3-18 0V38z'/%3E%3Cpath d='M78 82c6-3 12-3 18 0v22c-6-3-12-3-18 0V82zm18 0c6-3 12-3 18 0v22c-6-3-12-3-18 0V82z'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(160deg, #faf8f3 0%, #eef2f7 55%, #e4ebf5 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        /* 企業品牌主視覺橫幅 */
+        .brand-hero {
+            background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 65%, #274c77 100%);
+            color: white;
+            border-bottom: 4px solid var(--gold);
+            padding: 12px 14px 10px 14px;
+            box-shadow: 0 3px 12px rgba(20, 40, 66, 0.18);
+        }
+        .brand-hero-inner { max-width: 1240px; margin: 0 auto; }
+        .brand-top-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+        }
+        .brand-logo-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .brand-emblem {
+            width: 40px; height: 40px; border-radius: 10px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white; font-size: 21px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25); flex-shrink: 0;
+        }
+        .brand-name {
+            font-size: 17px; font-weight: 800; letter-spacing: 0.5px; margin: 0;
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+        }
+        .brand-sub-pill {
+            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+            padding: 2px 8px; border-radius: 12px; font-size: 11.5px; font-weight: 600; color: #fde68a;
+        }
+        .brand-tagline { margin: 2px 0 0 0; font-size: 12px; color: #cbd5e1; }
+        .brand-right-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .install-app-btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white; border: none; padding: 7px 12px; border-radius: 20px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.22); white-space: nowrap;
+        }
+        .install-app-btn:hover { filter: brightness(1.06); }
+        .brand-contact-text { font-size: 12px; color: #e2e8f0; text-align: right; }
+
+        /* 主功能模式切換列 */
+        .mode-switch-bar {
+            background: rgba(255, 255, 255, 0.98);
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .mode-switch-inner { max-width: 1240px; margin: 0 auto; display: flex; }
+        .mode-tab {
+            flex: 1; padding: 12px 10px; text-align: center; cursor: pointer;
+            font-size: 14px; font-weight: 700; color: var(--muted);
+            background: none; border: none; border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .mode-tab:hover { color: var(--navy); background: #f8fafc; }
+        .mode-tab.active { color: var(--navy); border-bottom-color: var(--gold); background: #fffbeb; }
+
+        #app-ui { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+        .container { max-width: 1240px; margin: 12px auto; padding: 0 10px; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(4px);
+            border-radius: 12px; padding: 14px; margin-bottom: 12px;
+            box-shadow: 0 2px 10px rgba(30, 58, 95, 0.06); border: 1px solid #e2e8f0;
+        }
+
+        /* 可收合使用說明卡片（預設收合） */
+        .guide-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+            border: 1px solid #bfdbfe; border-left: 5px solid var(--blue);
+            border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+        }
+        .guide-header {
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--navy); user-select: none;
+        }
+        .guide-body {
+            margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;
+            font-size: 13px; color: #334155; line-height: 1.7;
+        }
+        .guide-body ol { margin: 0; padding-left: 20px; }
+        .guide-body li { margin-bottom: 4px; }
+
+        /* 雙欄工作區（手機/平板單欄；筆電 >= 1100px 左右雙欄） */
+        .order-workspace { display: block; }
+        .workspace-left { min-width: 0; }
+        .workspace-right { min-width: 0; }
+
+        /* 客戶資料卡片（手機可收合） */
+        .cust-header {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            cursor: pointer; user-select: none;
+        }
+        .section-heading {
+            font-size: 15px; font-weight: 700; color: var(--navy); margin: 0;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .cust-status-pill {
+            font-size: 11.5px; padding: 2px 8px; border-radius: 12px; font-weight: 700;
+            background: #fef3c7; color: #b45309;
+        }
+        .cust-status-pill.ready { background: #dcfce7; color: #15803d; }
+        .cust-body { margin-top: 12px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
+        .form-group label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 13px; color: #334155; }
+        .form-group label .req { color: var(--accent); }
+        .form-group input {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 16px; background: #fff; color: var(--text); /* 16px 防止 iOS 自動放大 */
+        }
+        .form-group input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(43,108,176,0.14); }
+        .cust-actions-row {
+            display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted);
+        }
+        .link-btn {
+            background: none; border: none; color: var(--blue); font-size: 12px; font-weight: 600;
+            cursor: pointer; padding: 2px 4px; text-decoration: underline;
+        }
+
+        /* 優惠折數公告條 */
+        .promo-strip {
+            background: linear-gradient(90deg, #fffbeb, #fef3c7);
+            border: 1px solid #fcd34d; border-left: 4px solid var(--gold);
+            padding: 8px 12px; border-radius: 8px; font-size: 12.5px; color: #78350f;
+            display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        /* 黏性篩選頁籤區 */
+        .tabs-wrapper {
+            position: sticky; top: 0; background: rgba(255, 255, 255, 0.98); z-index: 30;
+            padding: 10px; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+            margin-bottom: 12px; border: 1px solid #e2e8f0;
+        }
+        /* 兩大分類切換 */
+        .pub-group-bar {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
+        }
+        .pub-group-btn {
+            padding: 9px 8px; border-radius: 9px; border: 1.5px solid var(--border);
+            background: #f8fafc; color: #334155; font-size: 13px; font-weight: 700;
+            cursor: pointer; transition: all 0.15s; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .pub-group-btn.active {
+            background: linear-gradient(135deg, var(--navy), #274c77);
+            color: white; border-color: var(--navy); box-shadow: 0 2px 6px rgba(30,58,95,0.22);
+        }
+
+        .tab-row {
+            display: flex; overflow-x: auto; gap: 6px; padding: 2px 0 4px 0; margin-bottom: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .tab-row:last-child { margin-bottom: 0; padding-bottom: 0; }
+        .tab-row::-webkit-scrollbar { display: none; }
+
+        .tab-btn {
+            flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--border); background: white;
+            cursor: pointer; border-radius: 20px; font-size: 13px; font-weight: 600; color: #475569;
+            transition: all 0.15s; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .tab-btn.active { background: var(--navy); color: white; border-color: var(--navy); }
+        .pub-tabs .tab-btn { flex: 1 1 0; justify-content: center; min-width: 64px; }
+        .pub-tabs .tab-btn.active { background: var(--gold); border-color: var(--gold); color: white; }
+        .ver-tabs .tab-btn.active { background: var(--teal); border-color: var(--teal); color: white; }
+        .cat-tabs .tab-btn { padding: 5px 11px; font-size: 12.5px; }
+        .cat-tabs .tab-btn.active { background: #334155; border-color: #334155; color: white; }
+
+        .tab-count-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 18px; height: 18px; padding: 0 5px; border-radius: 10px;
+            background: var(--accent); color: white; font-size: 11px; font-weight: 800; line-height: 1;
+        }
+        .tab-btn.active .tab-count-badge, .pub-group-btn.active .tab-count-badge {
+            background: #fef08a; color: #78350f;
+        }
+
+        /* 搜尋與學用/教用工具列 */
+        .filter-tools-row {
+            display: flex; gap: 6px; align-items: center; margin-top: 6px; padding-top: 6px;
+            border-top: 1px dashed #e2e8f0; flex-wrap: wrap;
+        }
+        .search-wrap { position: relative; flex: 1; min-width: 150px; }
+        .search-input {
+            width: 100%; padding: 7px 30px 7px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 16px; background: #f8fafc;
+        }
+        .search-input:focus { outline: none; border-color: var(--blue); background: white; }
+        .search-clear {
+            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+            background: #cbd5e1; color: white; border: none; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 12px; cursor: pointer; display: none;
+            align-items: center; justify-content: center; padding: 0;
+        }
+        .search-clear.show { display: inline-flex; }
+
+        .target-seg {
+            display: inline-flex; background: #f1f5f9; border: 1px solid var(--border);
+            border-radius: 8px; padding: 2px; flex-shrink: 0;
+        }
+        .target-seg button {
+            border: none; background: transparent; padding: 5px 9px; border-radius: 6px;
+            font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer;
+        }
+        .target-seg button.active { background: var(--navy); color: white; }
+
+        /* 書目列表與卡片 */
+        .subject-group { margin-bottom: 16px; }
+        .subject-group:last-child { margin-bottom: 0; }
+        .subject-title {
+            font-size: 14.5px; font-weight: 800; color: var(--navy); background: #eef2f7;
+            padding: 6px 12px; border-left: 4px solid var(--navy); margin-bottom: 8px; border-radius: 4px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .book-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .book-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 11px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+            transition: border-color 0.15s, background-color 0.15s;
+        }
+        .book-item.selected-row { background: #eff6ff; border-color: #93c5fd; }
+        .book-info { flex: 1; min-width: 0; }
+        .book-name {
+            font-size: 14.5px; font-weight: 700; color: #0f172a; line-height: 1.35;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+        }
+        .book-meta {
+            font-size: 12.5px; color: var(--muted); margin-top: 5px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        }
+        .badge { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
+        .badge-teach { background: #fee2e2; color: #b91c1c; }
+        .badge-student { background: #dcfce7; color: #15803d; }
+        .badge-cat { background: #e2e8f0; color: #334155; }
+        .badge-disc { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+
+        .price-orig { text-decoration: line-through; color: #94a3b8; font-size: 12px; }
+        .price-sale { color: var(--accent); font-weight: 800; font-size: 15px; }
+        .price-plain { color: #0f172a; font-weight: 800; font-size: 15px; }
+        .subtotal-chip {
+            background: #dbeafe; color: #1e40af; padding: 2px 7px; border-radius: 10px;
+            font-weight: 700; font-size: 12px;
+        }
+
+        /* 拇指友善數量按鈕（手機預設 40x40px） */
+        .qty-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .qty-btn {
+            width: 40px; height: 40px; border: 1px solid var(--border); background: #f8fafc;
+            cursor: pointer; border-radius: 8px; font-size: 20px; font-weight: 700; color: #334155;
+            display: flex; align-items: center; justify-content: center; touch-action: manipulation;
+        }
+        .qty-btn:active { background: #cbd5e1; }
+        .qty-input {
+            width: 46px; height: 40px; text-align: center; border: 1px solid var(--border);
+            padding: 4px 2px; border-radius: 8px; font-size: 16px; font-weight: 800; background: white;
+        }
+
+        /* PC 側邊購物車卡片（手機/平板隱藏） */
+        .pc-sidebar-cart { display: none; }
+
+        /* 底部結帳條（手機單列緊湊、平板完整 3 按鈕、PC 隱藏） */
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.98);
+            border-top: 2px solid #cbd5e1;
+            padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            box-shadow: 0 -3px 14px rgba(0,0,0,0.09); z-index: 100;
+        }
+        .total-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        .total-main { font-size: 13px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+        .total-main .qty-hl { color: var(--blue); font-size: 16px; }
+        .total-main .amt-hl { color: var(--accent); font-size: 18px; font-weight: 800; }
+        .total-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .btn-group { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+        .btn-outline {
+            padding: 9px 11px; background: white; border: 1px solid var(--navy);
+            color: var(--navy); border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
+        }
+        .btn-outline:hover { background: #f1f5f9; }
+        .btn-print {
+            padding: 9px 11px; background: #fffbeb; border: 1px solid var(--gold);
+            color: #92400e; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
+        }
+        .btn-print:hover { background: #fef3c7; }
+        .submit-btn {
+            padding: 10px 15px; background: linear-gradient(135deg, var(--navy), var(--blue));
+            color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
+            cursor: pointer; box-shadow: 0 2px 6px rgba(30,58,95,0.3); white-space: nowrap;
+        }
+        .submit-btn:hover { opacity: 0.94; }
+        .btn-copy-line {
+            padding: 9px 14px; background: #06c755; color: white; border: none;
+            border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+        .btn-copy-line:hover { filter: brightness(0.95); }
+
+        /* 手機版隱藏底部列印鈕（移至清單視窗內）與頂部地址列 */
+        .phone-hide { display: none; }
+
+        /* Email 查詢訂單卡片 */
+        .order-history-card {
+            border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin-bottom: 12px;
+            background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .oh-top {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+            border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px;
+        }
+        .oh-id { font-family: Consolas, monospace; font-weight: 800; font-size: 15px; color: var(--navy); }
+        .oh-meta { font-size: 13px; color: #334155; line-height: 1.7; }
+        .oh-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .oh-detail-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
+
+        /* 手機卡片式明細（購物車 & 歷史訂單） */
+        .mobile-detail-cards { display: flex; flex-direction: column; gap: 8px; }
+        .m-card {
+            border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc;
+        }
+        .m-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .m-card-title { font-weight: 700; font-size: 14px; color: #0f172a; }
+        .m-card-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .m-card-bottom {
+            display: flex; justify-content: space-between; align-items: center; margin-top: 8px;
+            padding-top: 6px; border-top: 1px dashed #cbd5e1; font-size: 13px;
+        }
+        .desktop-table-wrap { display: none; overflow-x: auto; }
+
+        /* 企業頁尾 */
+        .brand-footer {
+            text-align: center; padding: 16px 12px; color: #475569; font-size: 12.5px; line-height: 1.7;
+            border-top: 1px solid #cbd5e1; margin-top: 18px; background: rgba(255,255,255,0.75); border-radius: 10px;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+            z-index: 500; justify-content: center; align-items: center; padding: 12px;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: white; border-radius: 12px; width: 100%; max-width: 680px;
+            max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+        }
+        .modal-header {
+            padding: 13px 16px; background: var(--navy); color: white;
+            display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+        }
+        .modal-close { background: none; border: none; color: white; font-size: 24px; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 14px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 10px 14px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+        table.cart-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        table.cart-table th, table.cart-table td { padding: 8px 6px; border-bottom: 1px solid #edf2f7; text-align: left; }
+        table.cart-table th { background: #f8fafc; color: #475569; font-weight: 700; }
+        .num { text-align: right !important; font-family: Consolas, monospace; }
+
+        .success-box { text-align: center; padding: 8px 4px; }
+        .order-id-pill {
+            display: inline-block; background: #eff6ff; color: var(--navy);
+            font-family: Consolas, monospace; font-size: 17px; font-weight: 800;
+            padding: 8px 14px; border-radius: 8px; border: 1px solid #93c5fd; margin: 8px 0;
+        }
+
+        #loading-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.82);
+            z-index: 900; justify-content: center; align-items: center; flex-direction: column; gap: 10px;
+        }
+        #loading-overlay.show { display: flex; }
+        .spinner {
+            width: 36px; height: 36px; border: 4px solid #cbd5e0; border-top-color: var(--navy);
+            border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none !important; }
+        #print-area { display: none; background: white; }
+
+        /* ==========================================
+           📱 平板版 RWD (768px ～ 1099px)
+           ========================================== */
+        @media (min-width: 768px) {
+            .brand-hero { padding: 16px 18px 12px 18px; }
+            .brand-emblem { width: 46px; height: 46px; font-size: 24px; }
+            .brand-name { font-size: 20px; }
+            .phone-hide { display: inline-flex; }
+            .brand-contact-text.phone-hide { display: block; }
+            .container { padding: 0 16px; }
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .book-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .qty-btn { width: 34px; height: 34px; font-size: 18px; }
+            .qty-input { width: 44px; height: 34px; font-size: 15px; }
+            .mobile-detail-cards { display: none; }
+            .desktop-table-wrap { display: block; }
+            .bottom-bar { padding: 10px 20px; }
+            .total-main { font-size: 14.5px; }
+            .total-main .amt-hl { font-size: 20px; }
+        }
+
+        /* ==========================================
+           💻 筆電 / 桌機版 RWD (>= 1100px) 左右雙欄工作區
+           ========================================== */
+        @media (min-width: 1100px) {
+            #app-ui { padding-bottom: 32px; }
+            .order-workspace {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 390px;
+                gap: 16px;
+                align-items: start;
+            }
+            .workspace-right {
+                position: sticky;
+                top: 12px;
+                max-height: calc(100vh - 24px);
+                overflow-y: auto;
+            }
+            .workspace-right::-webkit-scrollbar { width: 6px; }
+            .workspace-right::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+            .pc-sidebar-cart { display: block; }
+            .bottom-bar { display: none !important; }
+            .cust-toggle-icon { display: none; }
+            .cust-body.hidden { display: block !important; }
+            .workspace-right .form-grid { grid-template-columns: 1fr; gap: 8px; }
+            .workspace-right .form-group input { font-size: 14px; padding: 8px 10px; }
+            .sidebar-cart-list {
+                max-height: 250px; overflow-y: auto; margin: 8px 0;
+                border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+            }
+            .sc-row {
+                display: flex; justify-content: space-between; align-items: center; gap: 6px;
+                padding: 7px 2px; border-bottom: 1px dashed #edf2f7; font-size: 12.5px;
+            }
+            .sc-row:last-child { border-bottom: none; }
+            .sc-name { font-weight: 700; color: #0f172a; line-height: 1.3; }
+            .sc-meta { font-size: 11.5px; color: #64748b; }
+            .sc-qty-btn {
+                width: 24px; height: 24px; border: 1px solid var(--border); background: #f8fafc;
+                border-radius: 5px; font-weight: 700; cursor: pointer;
+            }
+        }
+
+        /* ==========================================
+           客戶留底訂購單 原生列印樣式 (A4 直式)
+           ========================================== */
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: white !important; margin: 0; padding: 0; }
+            #app-ui, .brand-hero, .mode-switch-bar, .bottom-bar, .modal-overlay, #loading-overlay { display: none !important; }
+            #print-area { display: block !important; width: 100%; color: #111; }
+
+            .receipt-header {
+                border-bottom: 2px solid #1e3a5f; padding-bottom: 10px; margin-bottom: 12px;
+                display: flex; justify-content: space-between; align-items: flex-end;
+            }
+            .receipt-title { font-size: 20px; font-weight: 800; color: #1e3a5f; margin: 0; }
+            .receipt-sub { font-size: 12px; color: #475569; margin: 3px 0 0 0; }
+            .receipt-meta-grid {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px;
+                background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px 12px;
+                border-radius: 6px; font-size: 13px; margin-bottom: 12px;
+            }
+            .receipt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+            .receipt-table th, .receipt-table td { border: 1px solid #94a3b8; padding: 4px 5px; line-height: 1.35; }
+            .receipt-table th { background: #1e3a5f; color: white; font-weight: 700; text-align: center; }
+            .receipt-summary {
+                display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+                margin-top: 10px;
+            }
+            .receipt-totals-box {
+                border: 2px solid #1e3a5f; border-radius: 6px; padding: 10px 14px; min-width: 240px;
+                font-size: 13px; line-height: 1.8;
+            }
+            .receipt-footer {
+                margin-top: 20px; padding-top: 10px; border-top: 1px dashed #94a3b8;
+                font-size: 11.5px; color: #475569; display: flex; justify-content: space-between;
+            }
+        }
+
+        /* 禁用按鈕、欄位標紅錯誤提示、專案特價標籤與輕量 Toast */
+        button:disabled {
+            opacity: 0.45 !important;
+            cursor: not-allowed !important;
+            filter: grayscale(35%);
+        }
+        .form-group input.input-error {
+            border-color: var(--accent) !important;
+            background: #fef2f2 !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+        }
+        .field-error-msg {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 4px;
+            min-height: 0;
+            display: none;
+        }
+        .field-error-msg.show { display: block; }
+        .badge-fixed {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #7dd3fc;
+        }
+        .badge-pub-grade {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        .search-result-banner {
+            background: #eff6ff;
+            border: 1px solid #93c5fd;
+            border-left: 4px solid var(--blue);
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--navy);
+        }
+        .submit-hint-msg {
+            font-size: 12px;
+            color: #b45309;
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-radius: 6px;
+            padding: 5px 8px;
+            margin-top: 6px;
+            text-align: center;
+            font-weight: 600;
+        }
+        #order-toast {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f172a;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 24px;
+            font-size: 13.5px;
+            font-weight: 700;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+            z-index: 1000;
+            display: none;
+            max-width: 90vw;
+            text-align: center;
+        }

@@ -1,11 +1,18 @@
 // Service Worker：快取靜態頁面以支援離線殼層與 PWA 安裝；跨站 API 請求保持即時連線不快取
-const CACHE_NAME = 'reference-book-order-v1';
+const CACHE_NAME = 'reference-book-order-v2';
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './admin.html',
   './manifest-order.json',
-  './manifest-admin.json'
+  './manifest-admin.json',
+  './assets/order.css',
+  './assets/order.js',
+  './assets/admin.css',
+  './assets/admin-core.js',
+  './assets/admin-trade.js',
+  './assets/admin-records.js',
+  './assets/admin-finance.js'
 ];
 
 self.addEventListener('install', (e) => {
