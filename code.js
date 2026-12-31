@@ -6,24 +6,37 @@ const SHEET_CATALOG    = '統一商品主檔';
 const SHEET_ORDERS     = '單據主表';
 const SHEET_DETAILS    = '單據明細表';
 const SHEET_INV_LOG    = '庫存異動日誌';
-const DEFAULT_ADMIN_PW = '7777';
 const STORE_BCC_EMAIL  = 'kingwolfe01@gmail.com'; // 同步密件副本通知書坊（不需通知可改為 ''）
+const WEB_ORDER_ID_REGEX = /\bWEB-\d{8}-\d{6}(?:-[A-Z0-9]{3})?\b/;
 
 // ================= 管理員密碼與 Token 驗證 =================
 
 function getConfiguredAdminPassword() {
   const props = PropertiesService.getScriptProperties();
-  let pw = props.getProperty('ADMIN_PASSWORD');
-  if (!pw) {
-    props.setProperty('ADMIN_PASSWORD', DEFAULT_ADMIN_PW);
-    pw = DEFAULT_ADMIN_PW;
+  return String(props.getProperty('ADMIN_PASSWORD') || '').trim();
+}
+
+/**
+ * 在 GAS 編輯器手動執行此函式以設定或更換管理員密碼（請勿將正式密碼提交至公開版本庫）
+ */
+function setAdminPassword(newPassword) {
+  const pw = String(newPassword || '').trim();
+  if (pw.length < 6) {
+    throw new Error('管理員密碼長度至少須 6 個字元');
   }
-  return pw;
+  PropertiesService.getScriptProperties().setProperty('ADMIN_PASSWORD', pw);
+  Logger.log('已成功更新 ADMIN_PASSWORD 指令碼屬性');
 }
 
 function handleAdminLogin(payload) {
   const inputPw = String((payload && payload.password) || '').trim();
   const realPw = getConfiguredAdminPassword();
+  if (!realPw) {
+    return {
+      success: false,
+      error: '尚未於 GAS 指令碼屬性設定 ADMIN_PASSWORD，請先在專案設定新增管理員密碼'
+    };
+  }
   if (!inputPw || inputPw !== realPw) {
     return { success: false, error: '管理員密碼錯誤' };
   }
@@ -152,7 +165,7 @@ function getSourceOrderId_(orderRow) {
   // 相容舊資料：精確擷取完整單號格式，絕不做子字串 includes 比對
   const note = String((orderRow && orderRow[5]) || '');
   const target = String((orderRow && orderRow[3]) || '');
-  const m = (`${note} ${target}`).match(/\bWEB-\d{8}-\d{6}\b/);
+  const m = (`${note} ${target}`).match(WEB_ORDER_ID_REGEX);
   return m ? m[0] : '';
 }
 
@@ -334,11 +347,24 @@ function parseOrderRow(r, orderCostMap) {
   };
 }
 
+/**
+ * 供管理者手動於試算表直接修改資料後，在 GAS 編輯器執行一次完整狀態對帳（含併發鎖保護）
+ */
+function manualReconcileOrderStatuses() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+    reconcileOrderStatuses(sheet);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getOrdersData() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_ORDERS);
   if (!sheet || sheet.getLastRow() <= 1) return [];
-  reconcileOrderStatuses(sheet);
   const orderCostMap = buildProfitByOrderMap(ss);
   const values = sheet.getDataRange().getDisplayValues();
   const list = [];
@@ -359,7 +385,6 @@ function getOrdersByEmailAndPhoneData(email, phone) {
 
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
   if (!sheet || sheet.getLastRow() <= 1) return [];
-  reconcileOrderStatuses(sheet);
 
   const values = sheet.getDataRange().getDisplayValues();
   const list = [];
@@ -512,7 +537,8 @@ function generateOrderId(type) {
   };
   const prefix = prefixMap[type] || 'TX';
   const now = new Date();
-  return `${prefix}-${Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMdd-HHmmss')}`;
+  const suffix = Utilities.getUuid().replace(/-/g, '').substring(0, 3).toUpperCase();
+  return `${prefix}-${Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMdd-HHmmss')}-${suffix}`;
 }
 
 function buildOrderRowsAndTotals(orderId, items, catData, skuMap, isPurchase, allowCustomUnitPrice) {
@@ -606,13 +632,13 @@ function handleSubmitOnlineOrder(payload) {
   const built = buildOrderRowsAndTotals(orderId, items, catData, skuMap, false, false);
   if (built.totalQty <= 0) throw new Error('訂購總本數必須大於 0');
 
-  // 先設 K 欄純文字格式，再用單引號防吃零寫入，確保手機開頭 0 絕不消失
+  // 先將 K 欄設為純文字格式（@）後直接寫入電話，確保開頭 0 不消失且不殘留多餘單引號
   const newRowIndex = orderSheet.getLastRow() + 1;
   orderSheet.getRange(newRowIndex, 11).setNumberFormat('@');
-  orderSheet.getRange(newRowIndex, 1, 1, 13).setValues([[
+  orderSheet.getRange(newRowIndex, 1, 1, 14).setValues([[
     orderId, nowStr, '線上訂單', targetName,
     built.totalQty, note, '待處理', built.origTotal, built.finalTotal,
-    contactPerson, "'" + phone, email, '未收款'
+    contactPerson, phone, email, '未收款', ''
   ]]);
 
   if (built.detailRows.length > 0) {
@@ -656,7 +682,7 @@ function handleSubmitOrder(payload) {
   const targetName = String(payload.targetName || '').trim();
   const note = String(payload.note || '').trim();
   const items = payload.items || [];
-  const noteMatch = (`${note} ${targetName}`).match(/WEB-\d{8}-\d{6}/);
+  const noteMatch = (`${note} ${targetName}`).match(WEB_ORDER_ID_REGEX);
   const effectiveSourceId = payload.sourceOrderId || (noteMatch ? noteMatch[0] : '');
 
   if (!items.length) throw new Error('明細不可為空');

@@ -2,7 +2,7 @@
   "name": "鍠嘉文化｜有誠意書坊 線上訂購單",
   "short_name": "有誠意書坊訂購",
   "description": "鍠嘉文化教育用品社（有誠意書坊）國小參考書・評量・測驗卷線上訂購與帳單查詢系統",
-  "start_url": "./order.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f1f4f8",
   "theme_color": "#1e3a5f",
