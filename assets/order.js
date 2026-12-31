@@ -460,7 +460,13 @@
 
             catalog = json.data.filter(isFrontendVisible);
             skuMap = {};
+            const normSem = s => {
+                const v = String(s || '').trim();
+                if (!v || ['2026下', '2026(下)', '2026-2', '115下', '115(下)', '115-2'].includes(v)) return '115(二)';
+                return v;
+            };
             catalog.forEach(b => {
+                b.semester = normSem(b.semester);
                 b.discount = getBookDiscount(b);
                 b.salePrice = getUnitSalePrice(b);
                 skuMap[b.sku] = b;

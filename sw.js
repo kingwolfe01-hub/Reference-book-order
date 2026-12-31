@@ -1,5 +1,5 @@
 // Service Worker：快取靜態頁面以支援離線殼層與 PWA 安裝；跨站 API 請求保持即時連線不快取
-const CACHE_NAME = 'reference-book-order-v2';
+const CACHE_NAME = 'reference-book-order-v3';
 const APP_SHELL_URLS = [
   './',
   './index.html',

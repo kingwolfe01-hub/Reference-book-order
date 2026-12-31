@@ -3,11 +3,17 @@
     // ==========================================
     let dirtyCatalogMap = {}; // sku -> { price, discount, purchaseDiscount, purchasePrice }
 
+    function normAdminSem(raw) {
+        const v = String(raw || '').trim();
+        if (!v || ['2026下', '2026(下)', '2026-2', '115下', '115(下)', '115-2'].includes(v)) return '115(二)';
+        return v;
+    }
+
     function populateCatalogPubFilter() {
         const semSel = document.getElementById('cat-sem-filter');
         if (semSel) {
             const curSem = semSel.value;
-            const sems = [...new Set(catalog.map(b => String(b.semester || '').trim()).filter(Boolean))]
+            const sems = [...new Set(catalog.map(b => normAdminSem(b.semester)).filter(Boolean))]
                 .sort((a, b) => b.localeCompare(a, 'zh-Hant'));
             semSel.innerHTML = '<option value="">全部學期</option>' + sems.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
             if (sems.includes(curSem)) semSel.value = curSem;
@@ -69,7 +75,7 @@
         const priceF = document.getElementById('cat-price-filter').value;
 
         const filtered = catalog.filter(b => {
-            if (semF && String(b.semester || '').trim() !== semF) return false;
+            if (semF && normAdminSem(b.semester) !== semF) return false;
             if (pubF && b.publisher !== pubF) return false;
             if (gradeF && b.grade !== gradeF) return false;
             if (priceF === 'noprice' && (Number(b.price) || 0) > 0) return false;

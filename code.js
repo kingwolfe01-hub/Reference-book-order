@@ -334,6 +334,15 @@ function reconcileOrderStatuses(orderSheet) {
 
 // ================= 讀取函式（公開與管理權限分離） =================
 
+function normalizeSemesterLabel_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '115(二)';
+  if (['2026下', '2026(下)', '2026-2', '115下', '115(下)', '115-2'].includes(s)) {
+    return '115(二)';
+  }
+  return s;
+}
+
 function getPublicCatalogData() {
   const cached = getJsonCache_(PUBLIC_CATALOG_CACHE_KEY);
   if (cached) return cached;
@@ -346,7 +355,7 @@ function getPublicCatalogData() {
     const r = values[i];
     if (!r[0]) continue;
     list.push({
-      sku: r[0], semester: r[1], publisher: r[2], version: r[3],
+      sku: r[0], semester: normalizeSemesterLabel_(r[1]), publisher: r[2], version: r[3],
       grade: r[4], subject: r[5], category: r[6], target: r[7],
       name: r[8],
       price: Number(String(r[13] || '0').replace(/,/g, '')) || 0,
@@ -367,7 +376,7 @@ function getAdminCatalogData() {
     const r = values[i];
     if (!r[0]) continue;
     list.push({
-      sku: r[0], semester: r[1], publisher: r[2], version: r[3],
+      sku: r[0], semester: normalizeSemesterLabel_(r[1]), publisher: r[2], version: r[3],
       grade: r[4], subject: r[5], category: r[6], target: r[7],
       name: r[8], pubCode: r[9], barcode: r[10], subBarcode: r[11],
       taxType: r[12],
@@ -1971,4 +1980,30 @@ function batchAddHanlinTeacherBooks() {
   }
   Logger.log('已新增翰林教用書目筆數：' + rowsToAdd.length);
   return { success: true, added: rowsToAdd.length };
+}
+
+/**
+ * 一鍵將「統一商品主檔」所有商品的學期（B 欄）統一改為「115(二)」並清除前台快取
+ * （請在 GAS 編輯器手動執行一次即可將 2026下 等異體字全部修正）
+ */
+function unifyCatalogSemesterTo115_2() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const catSheet = ss.getSheetByName(SHEET_CATALOG);
+  if (!catSheet) throw new Error('找不到工作表：' + SHEET_CATALOG);
+  const lastRow = catSheet.getLastRow();
+  if (lastRow <= 1) return { success: true, updated: 0 };
+
+  const vals = catSheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  let updated = 0;
+  const semCol = vals.map(r => {
+    const sku = String(r[0] || '').trim();
+    const cur = String(r[1] || '').trim();
+    if (!sku) return [r[1]];
+    if (cur !== '115(二)') updated++;
+    return ['115(二)'];
+  });
+  catSheet.getRange(2, 2, semCol.length, 1).setValues(semCol);
+  clearPublicCatalogCache_();
+  Logger.log('已將統一商品主檔 B 欄學期統一為 115(二)，共修正筆數：' + updated);
+  return { success: true, updated: updated };
 }
